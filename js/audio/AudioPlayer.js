@@ -1,17 +1,50 @@
-import { getSetting } from "../settings/Settings.js"
+import { getSetting, setSettingCallback } from "../settings/Settings.js"
 import { SoundfontLoader } from "../SoundfontLoader.js"
 import { getLoader } from "../ui/Loader.js"
 import {
 	createContinuousAudioNote,
 	createCompleteAudioNote
 } from "./AudioNote.js"
-import { getBufferForNote } from "./Buffers.js"
+import { getBufferForNote, hasBuffer } from "./Buffers.js"
+
+const EQUALIZER_BANDS = [60, 250, 1000, 4000, 12000]
+
+/**
+ * Creates the nodes every sound passes on its way to the speakers. Returns the first one.
+ */
+function createOutputChain(context) {
+	const input = context.createGain()
+	let last = input
+	EQUALIZER_BANDS.forEach((frequency, index) => {
+		const filter = context.createBiquadFilter()
+		filter.type =
+			index == 0
+				? "lowshelf"
+				: index == EQUALIZER_BANDS.length - 1
+				? "highshelf"
+				: "peaking"
+		filter.frequency.value = frequency
+		const update = () =>
+			(filter.gain.value = parseFloat(getSetting("eq" + frequency)))
+		update()
+		setSettingCallback("eq" + frequency, update)
+		last.connect(filter)
+		last = filter
+	})
+	last.connect(context.destination)
+	return input
+}
 
 export class AudioPlayer {
 	constructor() {
 		window.AudioContext = window.AudioContext || window.webkitAudioContext
 
-		this.context = new AudioContext()
+		//Lets iOS play sound even if the ring switch is set to silent
+		if (navigator.audioSession) {
+			navigator.audioSession.type = "playback"
+		}
+		this.context = new AudioContext({ latencyHint: "interactive" })
+		this.output = createOutputChain(this.context)
 		this.buffers = {}
 		this.audioNotes = []
 		this.soundfontName = "MusyngKite"
@@ -42,6 +75,7 @@ export class AudioPlayer {
 				//Lets ignore this. Happens when notes are created while jumping on timeline
 			}
 		})
+		this.audioNotes = []
 	}
 	createContinuousNote(noteNumber, volume, instrument) {
 		if (this.context.state === "suspended") {
@@ -51,7 +85,8 @@ export class AudioPlayer {
 		let audioNote = createContinuousAudioNote(
 			this.context,
 			getBufferForNote(this.soundfontName, instrument, noteNumber),
-			volume / 100
+			volume / 100,
+			this.output
 		)
 
 		return audioNote
@@ -74,9 +109,30 @@ export class AudioPlayer {
 			volume,
 			isPlayAlong,
 			this.context,
-			buffer
+			buffer,
+			this.output
 		)
+		audioNote.source.onended = () => {
+			const index = this.audioNotes.indexOf(audioNote)
+			if (index >= 0) this.audioNotes.splice(index, 1)
+		}
 		this.audioNotes.push(audioNote)
+	}
+
+	playNoteAt(noteNumber, delay, duration, volume, instrument) {
+		this.context.resume()
+		const source = this.context.createBufferSource()
+		const gainNode = this.context.createGain()
+		const start = this.context.currentTime + delay
+		source.buffer = getBufferForNote(this.soundfontName, instrument, noteNumber)
+		gainNode.gain.setValueAtTime(volume, start)
+		gainNode.gain.setValueAtTime(volume, start + duration)
+		gainNode.gain.linearRampToValueAtTime(0, start + duration + 0.3)
+		source.connect(gainNode)
+		gainNode.connect(this.output)
+		source.start(start)
+		source.stop(start + duration + 0.35)
+		this.audioNotes.push({ source })
 	}
 
 	playBeat(time, newMeasure) {
@@ -89,23 +145,25 @@ export class AudioPlayer {
 		gainNode.gain.value = getSetting("metronomeVolume")
 		source.buffer = newMeasure ? this.metronomSound1 : this.metronomSound2
 		source.connect(gainNode)
-		gainNode.connect(this.context.destination)
+		gainNode.connect(this.output)
 		source.start(ctxTime + time)
 		source.stop(ctxTime + time + 0.2)
+		this.audioNotes.push({ source })
 	}
 
 	async switchSoundfont(soundfontName, currentSong) {
 		this.soundfontName = soundfontName
 		getLoader().setLoadMessage("Loading Instruments")
-		await this.loadInstrumentsForSong(currentSong)
-		getLoader().setLoadMessage("Loading Buffers")
-		return await this.loadBuffers()
+		await this.loadInstruments([
+			"acoustic_grand_piano",
+			...(currentSong ? currentSong.getAllInstruments() : [])
+		])
 	}
 	loadMetronomeSounds() {
 		let audioPl = this
 
 		const request = new XMLHttpRequest()
-		request.open("GET", "../../metronome/1.wav")
+		request.open("GET", "./metronome/1.wav")
 		request.responseType = "arraybuffer"
 		request.onload = function () {
 			let undecodedAudio = request.response
@@ -117,7 +175,7 @@ export class AudioPlayer {
 		request.send()
 
 		const request2 = new XMLHttpRequest()
-		request2.open("GET", "../../metronome/2.wav")
+		request2.open("GET", "./metronome/2.wav")
 		request2.responseType = "arraybuffer"
 		request2.onload = function () {
 			let undecodedAudio = request2.response
@@ -129,36 +187,26 @@ export class AudioPlayer {
 		request2.send()
 	}
 	async loadInstrumentsForSong(currentSong) {
-		if (!this.buffers.hasOwnProperty(this.soundfontName)) {
-			this.buffers[this.soundfontName] = {}
-		}
-
-		let instrumentsOfSong = currentSong.getAllInstruments()
-
-		//filter instruments we've loaded already and directly map onto promise
-		let neededInstruments = instrumentsOfSong
-			.filter(
-				instrument =>
-					!this.buffers[this.soundfontName].hasOwnProperty(instrument)
-			)
-			.map(instrument =>
-				SoundfontLoader.loadInstrument(instrument, this.soundfontName)
-			)
-		if (instrumentsOfSong.includes("percussion")) {
-			neededInstruments.push(
-				SoundfontLoader.loadInstrument("percussion", "FluidR3_GM")
-			)
-		}
-		if (neededInstruments.length == 0) {
-			return Promise.resolve()
-		}
-		await Promise.all(neededInstruments)
+		await this.loadInstruments(currentSong.getAllInstruments())
 	}
-
-	async loadBuffers() {
-		return await SoundfontLoader.getBuffers(this.context).then(buffers => {
-			console.log("Buffers loaded")
-			this.loading = false
-		})
+	/**
+	 * Downloads all given instruments that haven't been loaded yet.
+	 */
+	async loadInstruments(instruments) {
+		await Promise.all(
+			instruments
+				.filter(instrument =>
+					instrument == "percussion"
+						? !hasBuffer("FluidR3_GM", instrument)
+						: !hasBuffer(this.soundfontName, instrument)
+				)
+				.map(instrument =>
+					SoundfontLoader.loadInstrument(
+						instrument,
+						this.soundfontName,
+						this.context
+					)
+				)
+		)
 	}
 }

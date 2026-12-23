@@ -28,6 +28,23 @@ const defaultSettings = {
 		default: [
 			{
 				type: "slider",
+				id: "countInBeats",
+				label: "Count-in before playing (beats)",
+				value: 0,
+				min: 0,
+				max: 8,
+				step: 1,
+				onChange: value => setSetting("countInBeats", parseFloat(value))
+			},
+			{
+				type: "checkbox",
+				id: "saveUploadedSongs",
+				label: "Save uploaded songs in browser",
+				value: true,
+				onChange: ev => setSetting("saveUploadedSongs", ev.target.checked)
+			},
+			{
+				type: "slider",
 				id: "renderOffset",
 				label: "Render offset (ms)",
 				value: 0,
@@ -60,7 +77,7 @@ const defaultSettings = {
 			{
 				type: "checkbox",
 				id: "showMiliseconds",
-				label: "Show Miliseconds",
+				label: "Show milliseconds",
 				value: true,
 				onChange: ev => setSetting("showMiliseconds", ev.target.checked)
 			},
@@ -89,7 +106,7 @@ const defaultSettings = {
 				type: "checkbox",
 				id: "showFps",
 				label: "Show FPS",
-				value: true,
+				value: false,
 				onChange: ev => setSetting("showFps", ev.target.checked)
 			},
 			{
@@ -129,7 +146,8 @@ const defaultSettings = {
 				id: "highlightActivePianoKeys",
 				label: "Color active piano keys",
 				value: true,
-				onChange: ev => setSetting("showPianoKeys", ev.target.checked)
+				onChange: ev =>
+					setSetting("highlightActivePianoKeys", ev.target.checked)
 			},
 			{
 				type: "checkbox",
@@ -168,6 +186,287 @@ const defaultSettings = {
 				step: 1,
 				onChange: value => setSetting("blackKeyHeight", value)
 			}
+		],
+		"Looping": [
+			{
+				type: "checkbox",
+				id: "loopAutoReset",
+				label: "Auto reset to loop start",
+				value: true,
+				onChange: ev => setSetting("loopAutoReset", ev.target.checked)
+			},
+			{
+				type: "slider",
+				id: "loopDelayBeats",
+				label: "Loop delay (beats)",
+				value: 4,
+				min: 0,
+				max: 16,
+				step: 1,
+				onChange: value => setSetting("loopDelayBeats", parseFloat(value))
+			},
+			{
+				type: "checkbox",
+				id: "loopCountIn",
+				label: "Play beats before loop",
+				value: true,
+				onChange: ev => setSetting("loopCountIn", ev.target.checked)
+			},
+			{
+				type: "checkbox",
+				id: "loopMuteOutside",
+				label: "Mute notes outside of loop",
+				value: true,
+				onChange: ev => setSetting("loopMuteOutside", ev.target.checked)
+			}
+		],
+		"Playalong": [
+			{
+				type: "checkbox",
+				id: "playalongStrict",
+				label: "Strict mode",
+				value: false,
+				onChange: ev => setSetting("playalongStrict", ev.target.checked)
+			},
+			{
+				type: "checkbox",
+				id: "playalongRequireChords",
+				label: "Require chords to be played together",
+				value: true,
+				onChange: ev => setSetting("playalongRequireChords", ev.target.checked)
+			},
+			{
+				type: "checkbox",
+				id: "playalongMarkKeys",
+				label: "Mark keys to play",
+				value: true,
+				onChange: ev => setSetting("playalongMarkKeys", ev.target.checked)
+			},
+			{
+				type: "checkbox",
+				id: "playalongRestrictRange",
+				label: "Restrict input to range for playalong",
+				value: false,
+				onChange: ev => setSetting("playalongRestrictRange", ev.target.checked)
+			},
+			{
+				type: "slider",
+				id: "playalongMinKey",
+				label: "Minimum input key (1 - 88)",
+				value: 1,
+				min: 1,
+				max: 88,
+				step: 1,
+				onChange: value => setSetting("playalongMinKey", parseFloat(value))
+			},
+			{
+				type: "slider",
+				id: "playalongMaxKey",
+				label: "Maximum input key (1 - 88)",
+				value: 88,
+				min: 1,
+				max: 88,
+				step: 1,
+				onChange: value => setSetting("playalongMaxKey", parseFloat(value))
+			}
+		],
+		"Scored Mode": [
+			{
+				type: "checkbox",
+				id: "scoredMuteOwnTracks",
+				label: "Mute the hands you play",
+				value: true,
+				onChange: ev => setSetting("scoredMuteOwnTracks", ev.target.checked)
+			}
+		],
+		"MIDI": [
+			{
+				type: "slider",
+				id: "midiInputOffset",
+				label: "Input timing offset (ms)",
+				value: 0,
+				min: -250,
+				max: 250,
+				step: 5,
+				onChange: value => setSetting("midiInputOffset", parseFloat(value))
+			},
+			{
+				type: "slider",
+				id: "midiInputTranspose",
+				label: "Transpose MIDI input",
+				value: 0,
+				min: -24,
+				max: 24,
+				step: 1,
+				onChange: value => setSetting("midiInputTranspose", parseFloat(value))
+			},
+			{
+				type: "checkbox",
+				id: "midiInputSound",
+				label: "Play sound for MIDI input",
+				value: true,
+				onChange: ev => setSetting("midiInputSound", ev.target.checked)
+			},
+			{
+				type: "checkbox",
+				id: "midiLightKeys",
+				label: "Highlight keyboard keys to be played",
+				value: false,
+				onChange: ev => setSetting("midiLightKeys", ev.target.checked)
+			},
+			{
+				type: "slider",
+				id: "midiLightChannel",
+				label: "Highlight keys MIDI channel",
+				value: 1,
+				min: 1,
+				max: 16,
+				step: 1,
+				onChange: value => setSetting("midiLightChannel", parseFloat(value))
+			}
+		],
+		"Sheet Music": [
+			{
+				type: "slider",
+				id: "sheetRows",
+				label: "Rows shown",
+				value: 1,
+				min: 1,
+				max: 4,
+				step: 1,
+				onChange: value => setSetting("sheetRows", parseFloat(value))
+			},
+			{
+				type: "slider",
+				id: "sheetScale",
+				label: "Size (%)",
+				value: 80,
+				min: 40,
+				max: 160,
+				step: 5,
+				onChange: value => setSetting("sheetScale", parseFloat(value))
+			},
+			{
+				type: "slider",
+				id: "sheetRowGap",
+				label: "Row gap (px)",
+				value: 10,
+				min: 0,
+				max: 120,
+				step: 5,
+				onChange: value => setSetting("sheetRowGap", parseFloat(value))
+			},
+			{
+				type: "list",
+				id: "sheetKey",
+				label: "Key",
+				value: "Song key",
+				list: ["Song key", "Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"],
+				onChange: value => setSetting("sheetKey", value)
+			},
+			{
+				type: "list",
+				id: "sheetMeasureNumbers",
+				label: "Measure numbers",
+				value: "Every row",
+				list: ["Every row", "Every measure", "Never"],
+				onChange: value => setSetting("sheetMeasureNumbers", value)
+			},
+			{
+				type: "checkbox",
+				id: "sheetChords",
+				label: "Show chord names",
+				value: false,
+				onChange: ev => setSetting("sheetChords", ev.target.checked)
+			},
+			{
+				type: "checkbox",
+				id: "sheetNoteNames",
+				label: "Show note names",
+				value: false,
+				onChange: ev => setSetting("sheetNoteNames", ev.target.checked)
+			},
+			{
+				type: "checkbox",
+				id: "sheetAutoScroll",
+				label: "Follow the song",
+				value: true,
+				onChange: ev => setSetting("sheetAutoScroll", ev.target.checked)
+			}
+		],
+		"Note Labels": [
+			{
+				type: "list",
+				id: "noteLabels",
+				label: "Labels on notes",
+				value: "None",
+				list: ["None", "Note names", "Fingering"],
+				onChange: value => setSetting("noteLabels", value)
+			},
+			{
+				type: "list",
+				id: "noteNameMode",
+				label: "Black keys as",
+				value: "Sharps",
+				list: ["Sharps", "Flats", "Song key"],
+				onChange: value => setSetting("noteNameMode", value)
+			},
+			{
+				type: "slider",
+				id: "noteLabelSize",
+				label: "Label size (px)",
+				value: 14,
+				min: 8,
+				max: 40,
+				step: 1,
+				onChange: value => setSetting("noteLabelSize", parseFloat(value))
+			},
+			{
+				type: "checkbox",
+				id: "showChordNames",
+				label: "Show chord names",
+				value: false,
+				onChange: ev => setSetting("showChordNames", ev.target.checked)
+			},
+			{
+				type: "slider",
+				id: "chordLabelSize",
+				label: "Chord label size (px)",
+				value: 18,
+				min: 8,
+				max: 48,
+				step: 1,
+				onChange: value => setSetting("chordLabelSize", parseFloat(value))
+			},
+			{
+				type: "checkbox",
+				id: "showKeyBindings",
+				label: "Show key bindings on piano",
+				value: false,
+				onChange: ev => setSetting("showKeyBindings", ev.target.checked)
+			}
+		],
+		"Tools": [
+			{
+				type: "action",
+				id: "hotkeys",
+				label: "Hotkeys and key bindings"
+			},
+			{
+				type: "action",
+				id: "midiSetup",
+				label: "MIDI keyboard setup"
+			},
+			{
+				type: "action",
+				id: "offline",
+				label: "Offline cache"
+			},
+			{
+				type: "action",
+				id: "backup",
+				label: "Export and import"
+			}
 		]
 	},
 
@@ -182,6 +481,16 @@ const defaultSettings = {
 				max: 30,
 				step: 0.1,
 				onChange: value => setSetting("noteToHeightConst", value)
+			}
+		],
+		"Note Colors": [
+			{
+				type: "list",
+				id: "noteColorMode",
+				label: "Color notes by",
+				value: "Track",
+				list: ["Track", "Pitch", "Finger"],
+				onChange: value => setSetting("noteColorMode", value)
 			}
 		],
 		"Note Appearance": [
@@ -407,6 +716,23 @@ const defaultSettings = {
 		],
 		Background: [
 			{
+				type: "action",
+				id: "backgroundImage",
+				label: "Choose background image"
+			},
+			{
+				type: "action",
+				id: "removeBackgroundImage",
+				label: "Remove background image"
+			},
+			{
+				type: "color",
+				id: "bgColBlack",
+				label: "Black key lanes",
+				value: "rgba(0,0,0,0)",
+				onChange: value => setSetting("bgColBlack", value)
+			},
+			{
 				type: "color",
 				id: "bgCol1",
 				label: "Background fill color 1",
@@ -438,6 +764,16 @@ const defaultSettings = {
 	Audio: {
 		default: [
 			{
+				type: "slider",
+				id: "masterVolume",
+				label: "Master volume",
+				value: 100,
+				min: 0,
+				max: 100,
+				step: 1,
+				onChange: value => setSetting("masterVolume", parseFloat(value))
+			},
+			{
 				type: "list",
 				id: "soundfontName",
 				label: "Soundfont",
@@ -458,7 +794,7 @@ const defaultSettings = {
 				type: "checkbox",
 				id: "enableMetronome",
 				label: "Enable Metronome",
-				value: true,
+				value: false,
 				onChange: function (ev) {
 					setSetting("enableMetronome", ev.target.checked)
 				}.bind(this)
@@ -472,6 +808,58 @@ const defaultSettings = {
 				max: 1,
 				step: 0.1,
 				onChange: value => setSetting("metronomeVolume", value)
+			}
+		],
+		Equalizer: [
+			{
+				type: "slider",
+				id: "eq60",
+				label: "60 Hz (dB)",
+				value: 0,
+				min: -12,
+				max: 12,
+				step: 1,
+				onChange: value => setSetting("eq60", parseFloat(value))
+			},
+			{
+				type: "slider",
+				id: "eq250",
+				label: "250 Hz (dB)",
+				value: 0,
+				min: -12,
+				max: 12,
+				step: 1,
+				onChange: value => setSetting("eq250", parseFloat(value))
+			},
+			{
+				type: "slider",
+				id: "eq1000",
+				label: "1 kHz (dB)",
+				value: 0,
+				min: -12,
+				max: 12,
+				step: 1,
+				onChange: value => setSetting("eq1000", parseFloat(value))
+			},
+			{
+				type: "slider",
+				id: "eq4000",
+				label: "4 kHz (dB)",
+				value: 0,
+				min: -12,
+				max: 12,
+				step: 1,
+				onChange: value => setSetting("eq4000", parseFloat(value))
+			},
+			{
+				type: "slider",
+				id: "eq12000",
+				label: "12 kHz (dB)",
+				value: 0,
+				min: -12,
+				max: 12,
+				step: 1,
+				onChange: value => setSetting("eq12000", parseFloat(value))
 			}
 		],
 		"ADSR Envelope": [

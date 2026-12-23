@@ -35,7 +35,9 @@ class Loader {
 		if (!this.loadingDiv) {
 			this.loadingDiv = DomHelper.createDivWithIdAndClass(
 				"loadingDiv",
-				"fullscreen"
+				"fullscreen",
+				//Instruments can also load in the background, without blocking the app
+				{ display: "none" }
 			)
 
 			let spinner = DomHelper.createSpinner()

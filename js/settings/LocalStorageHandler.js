@@ -1,6 +1,6 @@
 import { getSettingObject } from "./Settings.js"
 
-const SAVE_PATH_ROOT = "Midiano/SavedSettings"
+export const SAVE_PATH_ROOT = "Midiano/SavedSettings"
 export const getGlobalSavedSettings = () => {
 	let obj = {}
 	if (window.localStorage) {

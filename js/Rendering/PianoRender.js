@@ -1,7 +1,8 @@
-import { CONST } from "../data/CONST.js"
 import { DomHelper } from "../ui/DomHelper.js"
 import { getSetting } from "../settings/Settings.js"
-import { isBlack, replaceAllString } from "../Util.js"
+import { isBlack } from "../Util.js"
+import { getNoteName } from "../theory/Keys.js"
+import { getNoteBindings } from "../input/KeyBindings.js"
 /**
  * Class to render the piano (and the colored keys played on the piano)
  */
@@ -10,10 +11,8 @@ export class PianoRender {
 		this.renderDimensions = renderDimensions
 		this.renderDimensions.registerResizeCallback(this.resize.bind(this))
 		this.clickCallback = null
-		this.blackKeyImg = new Image()
-		this.blackKeyImg.src = "../../blackKey.svg"
-		this.blackKeyImg.onload
-		this.positionY = 50 //from bottom
+		this.keysByPointer = {}
+		this.songKey = 0
 
 		this.resize()
 	}
@@ -21,6 +20,7 @@ export class PianoRender {
 	 * Resize canvases and redraw piano.
 	 */
 	resize() {
+		this.keyGradient = null
 		this.resizeCanvases()
 		this.drawPiano(this.ctxWhite, this.ctxBlack)
 	}
@@ -152,14 +152,13 @@ export class PianoRender {
 		if (getSetting("showKeyNamesOnPianoWhite")) {
 			this.drawWhiteKeyNames(ctxWhite)
 		}
-		// var img = new Image()
-		// img.src = "../../blackKey.svg"
-		// img.onload = function () {
 		this.drawBlackKeys(ctxBlack)
 		if (getSetting("showKeyNamesOnPianoBlack")) {
 			this.drawBlackKeyNames(ctxBlack)
 		}
-		// }.bind(this)
+		if (getSetting("showKeyBindings")) {
+			this.drawKeyBindings(ctxBlack)
+		}
 
 		//velvet
 		ctxWhite.strokeStyle = "rgba(155,50,50,1)"
@@ -212,7 +211,7 @@ export class PianoRender {
 		) {
 			let dims = this.renderDimensions.getKeyDimensions(i)
 			if (!isBlack(i)) {
-				let txt = this.getDisplayKey(CONST.MIDI_NOTE_TO_KEY[i + 21] || "")
+				let txt = getNoteName(i + 21, getSetting("noteNameMode"), this.songKey)
 				let txtWd = ctx.measureText(txt).width
 				ctx.fillText(
 					txt,
@@ -233,7 +232,7 @@ export class PianoRender {
 		) {
 			let dims = this.renderDimensions.getKeyDimensions(i)
 			if (isBlack(i)) {
-				let txt = this.getDisplayKey(CONST.MIDI_NOTE_TO_KEY[i + 21] || "")
+				let txt = getNoteName(i + 21, getSetting("noteNameMode"), this.songKey)
 				let txtWd = ctx.measureText(txt).width
 				ctx.fillText(
 					txt,
@@ -243,9 +242,55 @@ export class PianoRender {
 			}
 		}
 	}
-	getDisplayKey(key) {
-		let blackToHash = replaceAllString(key, "b", "#")
-		return blackToHash.replace(/[0-9]/g, "")
+	/**
+	 * Shows which key of the computer keyboard plays which note.
+	 */
+	drawKeyBindings(ctx) {
+		const bindings = getNoteBindings()
+		ctx.textAlign = "center"
+		Object.keys(bindings).forEach(key => {
+			const noteNumber = bindings[key]
+			if (
+				noteNumber < this.renderDimensions.minNoteNumber ||
+				noteNumber > this.renderDimensions.maxNoteNumber
+			) {
+				return
+			}
+			const dims = this.renderDimensions.getKeyDimensions(noteNumber)
+			const fontSize = Math.min(18, dims.w * 0.8)
+			ctx.font = "bold " + fontSize + "px sans-serif"
+			ctx.fillStyle = isBlack(noteNumber) ? "#ffcc80" : "#bf360c"
+			ctx.fillText(
+				key.toUpperCase(),
+				dims.x + dims.w / 2,
+				isBlack(noteNumber)
+					? dims.h * 0.5
+					: dims.h - this.renderDimensions.whiteKeyWidth / 2 - 8
+			)
+		})
+		ctx.textAlign = "left"
+	}
+	/**
+	 * Draws a dot on a key that the user should press.
+	 */
+	drawKeyMark(noteNumber, color) {
+		const dims = this.renderDimensions.getKeyDimensions(noteNumber)
+		const ctx = isBlack(noteNumber)
+			? this.playedKeysCtxBlack
+			: this.playedKeysCtxWhite
+		ctx.beginPath()
+		ctx.arc(
+			dims.x + dims.w / 2,
+			dims.h * (isBlack(noteNumber) ? 0.75 : 0.72),
+			Math.max(3, dims.w * 0.3),
+			0,
+			Math.PI * 2
+		)
+		ctx.fillStyle = color
+		ctx.strokeStyle = "white"
+		ctx.lineWidth = 2
+		ctx.fill()
+		ctx.stroke()
 	}
 	/**
 	 *
@@ -306,16 +351,6 @@ export class PianoRender {
 		ctx.lineWidth = 50
 		ctx.fill()
 		ctx.closePath()
-	}
-	drawBlackKeySvg(ctx, dims, color) {
-		let radiusTop = this.renderDimensions.blackKeyWidth / 15
-		let radiusBottom = this.renderDimensions.blackKeyWidth / 8
-		let x = dims.x
-		let y = dims.y + 5
-		let height = dims.h
-		let width = dims.w
-
-		ctx.drawImage(this.blackKeyImg, x, y, width, height)
 	}
 	/**
 	 *
@@ -450,74 +485,54 @@ export class PianoRender {
 			document.body.appendChild(this.playedKeysCanvasBlack)
 			this.playedKeysCtxBlack = this.playedKeysCanvasBlack.getContext("2d")
 
-			this.playedKeysCanvasBlack.addEventListener(
-				"mousedown",
-				this.onPianoMousedown.bind(this)
+			const canvas = this.playedKeysCanvasBlack
+			canvas.style.touchAction = "none"
+			canvas.addEventListener("pointerdown", ev => {
+				ev.preventDefault()
+				canvas.setPointerCapture(ev.pointerId)
+				this.updatePointer(ev, true)
+			})
+			canvas.addEventListener("pointermove", ev => {
+				if (this.keysByPointer.hasOwnProperty(ev.pointerId)) {
+					this.updatePointer(ev, true)
+				}
+			})
+			;["pointerup", "pointercancel"].forEach(type =>
+				canvas.addEventListener(type, ev => this.updatePointer(ev, false))
 			)
-			this.playedKeysCanvasBlack.addEventListener(
-				"mouseup",
-				this.onPianoMouseup.bind(this)
-			)
-			this.playedKeysCanvasBlack.addEventListener(
-				"mousemove",
-				this.onPianoMousemove.bind(this)
-			)
-			this.playedKeysCanvasBlack.addEventListener(
-				"mouseleave",
-				this.onPianoMouseleave.bind(this)
-			)
+			//Prevents text selection and the magnifier on iOS
+			canvas.addEventListener("touchstart", ev => ev.preventDefault(), {
+				passive: false
+			})
 		}
 		return this.playedKeysCanvasBlack
 	}
-	onPianoMousedown(ev) {
-		if (getSetting("clickablePiano")) {
-			let { x, y } = this.getCanvasPosFromMouseEvent(ev)
-			let keyUnderMouse = this.getKeyAtPos(x, y)
-			if (keyUnderMouse >= 0) {
-				this.currentKeyUnderMouse = keyUnderMouse
-				this.isMouseDown = true
-				this.onNoteOn(keyUnderMouse)
-			} else {
-				this.clearCurrentKeyUnderMouse()
-			}
+	/**
+	 * Every finger (or the mouse) can press one key at a time.
+	 */
+	updatePointer(ev, isDown) {
+		if (!getSetting("clickablePiano")) return
+		const { x, y } = this.getCanvasPosFromMouseEvent(ev)
+		const oldKey = this.keysByPointer.hasOwnProperty(ev.pointerId)
+			? this.keysByPointer[ev.pointerId]
+			: -1
+		const newKey = isDown ? this.getKeyAtPos(x, y) : -1
+		if (oldKey != newKey) {
+			if (oldKey >= 0) this.onNoteOff(oldKey)
+			if (newKey >= 0) this.onNoteOn(newKey)
 		}
-	}
-
-	onPianoMouseup(ev) {
-		this.isMouseDown = false
-		this.clearCurrentKeyUnderMouse()
-	}
-	onPianoMouseleave(ev) {
-		this.isMouseDown = false
-		this.clearCurrentKeyUnderMouse()
-	}
-
-	onPianoMousemove(ev) {
-		if (getSetting("clickablePiano")) {
-			let { x, y } = this.getCanvasPosFromMouseEvent(ev)
-			let keyUnderMouse = this.getKeyAtPos(x, y)
-			if (this.isMouseDown && keyUnderMouse >= 0) {
-				if (this.currentKeyUnderMouse != keyUnderMouse) {
-					this.onNoteOff(this.currentKeyUnderMouse)
-					this.onNoteOn(keyUnderMouse)
-					this.currentKeyUnderMouse = keyUnderMouse
-				}
-			} else {
-				this.clearCurrentKeyUnderMouse()
-			}
-		}
-	}
-	clearCurrentKeyUnderMouse() {
-		if (this.currentKeyUnderMouse >= 0) {
-			this.onNoteOff(this.currentKeyUnderMouse)
-		}
-		this.currentKeyUnderMouse = -1
+		if (isDown) this.keysByPointer[ev.pointerId] = newKey
+		else delete this.keysByPointer[ev.pointerId]
 	}
 	getKeyAtPos(x, y) {
 		let clickedKey = -1
-		for (let i = 0; i <= 87; i++) {
+		for (
+			let i = this.renderDimensions.minNoteNumber;
+			i <= this.renderDimensions.maxNoteNumber;
+			i++
+		) {
 			let dims = this.renderDimensions.getKeyDimensions(i)
-			if (x > dims.x && x < dims.x + dims.w) {
+			if (x >= dims.x && x < dims.x + dims.w) {
 				if (y > dims.y && y < dims.y + dims.h) {
 					if (clickedKey == -1) {
 						clickedKey = i
@@ -531,18 +546,13 @@ export class PianoRender {
 		return clickedKey
 	}
 	getCanvasPosFromMouseEvent(ev) {
-		let canvHt = Math.max(
-			this.renderDimensions.whiteKeyHeight,
-			this.renderDimensions.blackKeyHeight
-		)
-		let x = ev.clientX
-		let y =
-			ev.clientY -
-			(this.renderDimensions.windowHeight -
-				canvHt -
-				(this.renderDimensions.windowHeight -
-					canvHt -
-					this.renderDimensions.getAbsolutePianoPosition()))
-		return { x, y }
+		return {
+			x: ev.clientX,
+			y: ev.clientY - this.renderDimensions.getAbsolutePianoPosition()
+		}
+	}
+	setSongKey(key) {
+		this.songKey = key
+		this.resize()
 	}
 }

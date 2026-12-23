@@ -1,9 +1,5 @@
 import { CONST } from "../data/CONST.js"
 
-/**
- *
- */
-
 var theTracks = {}
 export const getTracks = () => {
 	return theTracks
@@ -11,21 +7,35 @@ export const getTracks = () => {
 export const getTrack = trackId => {
 	return theTracks[trackId]
 }
-export const setupTracks = activeTracks => {
+/**
+ * @param {Array} activeTracks
+ * @param {Object} savedTracks settings the user made for this song earlier
+ */
+export const setupTracks = (activeTracks, savedTracks = {}) => {
 	theTracks = {}
-	for (let trackId in activeTracks) {
-		if (!theTracks.hasOwnProperty(trackId)) {
-			theTracks[trackId] = {
-				draw: true,
-				color: CONST.TRACK_COLORS[trackId % 4],
-				volume: 100,
-				name: activeTracks[trackId].name || "Track " + trackId,
-				requiredToPlay: false,
-				index: trackId
-			}
+	activeTracks.forEach((track, trackId) => {
+		theTracks[trackId] = {
+			draw: true,
+			color: { ...CONST.TRACK_COLORS[trackId % CONST.TRACK_COLORS.length] },
+			volume: 100,
+			name: track.name || "Track " + (trackId + 1),
+			requiredToPlay: false,
+			...savedTracks[trackId],
+			index: trackId
 		}
-		theTracks[trackId].color = CONST.TRACK_COLORS[trackId % 4]
-	}
+	})
+}
+
+/**
+ * The part of the tracks that is saved per song
+ */
+export const getTrackSettings = () => {
+	const settings = {}
+	Object.keys(theTracks).forEach(trackId => {
+		const { draw, color, volume, requiredToPlay } = theTracks[trackId]
+		settings[trackId] = { draw, color, volume, requiredToPlay }
+	})
+	return settings
 }
 
 export const isTrackRequiredToPlay = trackId => {

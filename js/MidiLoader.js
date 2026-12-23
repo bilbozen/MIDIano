@@ -1,8 +1,13 @@
+import { computeTemporalData } from "./player/Timing.js"
+
 export class MidiLoader {
 	/**
 	 *
 	 * @param {String} url
 	 */
+	static parse(arrayBuffer) {
+		return parseMidi(new Uint8Array(arrayBuffer))
+	}
 	static async loadFile(url) {
 		const response = await fetch(url)
 		if (response.ok) {
@@ -73,14 +78,13 @@ function parseTrack(data) {
 	let parser = new Parser(data)
 
 	let events = []
+	var lastEventTypeByte = null
 	while (!parser.eof()) {
 		let event = readEvent()
 		events.push(event)
 	}
 
 	return events
-
-	var lastEventTypeByte = null
 
 	function readEvent() {
 		var event = {}
@@ -325,7 +329,7 @@ class Parser {
 	}
 	readString(length) {
 		let bytes = this.readBytes(length)
-		return String.fromCharCode.apply(null, bytes)
+		return Array.from(bytes, byte => String.fromCharCode(byte)).join("")
 	}
 	readVarInt() {
 		let result = 0
@@ -351,162 +355,10 @@ class Parser {
 		}
 	}
 
-	/*********
-	 * <ADAPTED FROM JASMID>
-	 * Replayer.js
-	 *********/
+	/**
+	 * Adds tick and timestamp to every event and computes tempo, beats, measures and sustain events.
+	 */
 	static setTemporal(midiObj) {
-		let trackStates = []
-		let beatsPerMinute = 120
-		let ticksPerBeat = midiObj.header.ticksPerBeat
-		var totTime = 0
-		var bpms = []
-		var generatedBeats = 0
-		var beatsBySecond = { 0: [0] }
-		var sustainsBySecond = {}
-		let channels = getDefaultChannels()
-		for (let t in midiObj.tracks) {
-			let track = midiObj.tracks[t]
-			trackStates.push({
-				nextEventIndex: 0,
-				ticksToNextEvent: track.length ? track[0].deltaTime : null
-			})
-		}
-		var midiEvent
-
-		function getNextEvent() {
-			var ticksToNextEvent = null
-			var nextEventTrack = null
-			var nextEventIndex = null
-
-			//search all tracks for next event.
-			for (var i = 0; i < trackStates.length; i++) {
-				if (
-					trackStates[i].ticksToNextEvent != null &&
-					(ticksToNextEvent == null ||
-						trackStates[i].ticksToNextEvent < ticksToNextEvent)
-				) {
-					ticksToNextEvent = trackStates[i].ticksToNextEvent
-					nextEventTrack = i
-					nextEventIndex = trackStates[i].nextEventIndex
-				}
-			}
-			if (nextEventTrack != null) {
-				// get next event from that track and
-				var nextEvent = midiObj.tracks[nextEventTrack][nextEventIndex]
-				if (midiObj.tracks[nextEventTrack][nextEventIndex + 1]) {
-					trackStates[nextEventTrack].ticksToNextEvent +=
-						midiObj.tracks[nextEventTrack][nextEventIndex + 1].deltaTime
-				} else {
-					trackStates[nextEventTrack].ticksToNextEvent = null
-				}
-				trackStates[nextEventTrack].nextEventIndex += 1
-				// advance timings on all tracks
-				for (var i = 0; i < trackStates.length; i++) {
-					if (trackStates[i].ticksToNextEvent != null) {
-						trackStates[i].ticksToNextEvent -= ticksToNextEvent
-					}
-				}
-				return {
-					ticksToEvent: ticksToNextEvent,
-					event: nextEvent,
-					track: nextEventTrack
-				}
-			} else {
-				return null
-			}
-		} //end getNextEvent
-
-		function processNext() {
-			let newBPM = false
-			if (midiEvent.event.type == "setTempo") {
-				// tempo change events can occur anywhere in the middle and affect events that follow
-				beatsPerMinute = 60000000 / midiEvent.event.microsecondsPerBeat
-				newBPM = true
-			}
-			if (
-				midiEvent.event.type == "controller" &&
-				midiEvent.event.controllerType == 7
-			) {
-				channels[midiEvent.event.channel].volume = midiEvent.event.value
-			}
-
-			var beatsToGenerate = 0
-			var secondsToGenerate = 0
-			if (midiEvent.ticksToEvent > 0) {
-				beatsToGenerate = midiEvent.ticksToEvent / ticksPerBeat
-				secondsToGenerate = beatsToGenerate / (beatsPerMinute / 60)
-			}
-			var time = secondsToGenerate * 1000 || 0
-			midiEvent.event.temporalDelta = time
-			totTime += time
-			midiEvent.event.timestamp = totTime
-
-			//Keep track of sustain on/offs
-			if (
-				midiEvent.event.type == "controller" &&
-				midiEvent.event.controllerType == 64
-			) {
-				let currentSecond = Math.floor(totTime / 1000)
-				if (!sustainsBySecond.hasOwnProperty(currentSecond)) {
-					sustainsBySecond[currentSecond] = []
-				}
-				sustainsBySecond[currentSecond].push({
-					timestamp: totTime,
-					isOn: midiEvent.event.value > 64,
-					value: midiEvent.event.value
-				})
-			}
-
-			//keep track of completed beats to show beatLines
-			generatedBeats +=
-				Math.floor(ticksPerBeat * beatsToGenerate) / ticksPerBeat
-			while (generatedBeats >= 1) {
-				generatedBeats -= 1
-				let beatTime = totTime - generatedBeats * secondsToGenerate * 1000
-				let beatSecond = Math.floor(beatTime / 1000)
-				if (!beatsBySecond.hasOwnProperty(beatSecond)) {
-					beatsBySecond[beatSecond] = []
-				}
-				beatsBySecond[beatSecond].push(beatTime)
-			}
-
-			if (midiEvent.event.hasOwnProperty("channel")) {
-				midiEvent.event.channelVolume = channels[midiEvent.event.channel].volume
-			}
-			midiEvent = getNextEvent()
-			if (newBPM) {
-				bpms.push({
-					bpm: beatsPerMinute,
-					timestamp: totTime
-				})
-			}
-		} //end processNext
-
-		if ((midiEvent = getNextEvent())) {
-			while (midiEvent) processNext(true)
-		}
-		/*********
-		 * </ADAPTED FROM JASMID>
-		 *********/
-		return { bpms, beatsBySecond, sustainsBySecond: sustainsBySecond }
+		return computeTemporalData(midiObj)
 	}
-}
-
-function getDefaultChannels() {
-	let channels = {}
-	for (var i = 0; i <= 15; i++) {
-		channels[i] = {
-			instrument: i,
-			pitchBend: 0,
-			volume: 127,
-			volumeControl: 50,
-			mute: false,
-			mono: false,
-			omni: false,
-			solo: false
-		}
-	}
-	channels[9].instrument = -1
-	return channels
 }

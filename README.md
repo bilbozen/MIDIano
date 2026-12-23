@@ -30,17 +30,30 @@ To connect a MIDI-Keyboard the browser also needs to support the <a href='https:
 
 #### Features :
 
-- MIDI playback 
-- MIDI-Keyboard support 
-  - Input  - Let the song wait for you to hit the correct notes
-  - Output - Use your MIDI-Keyboard as sound output
-- Automatic Sheet Music generation (Formatting & Rendering done with VexFlow)
-- Customize track colors, particle effects and track instruments
+- Plays MIDI and MusicXML files (.mid, .musicxml, .mxl), with a searchable song library stored in the browser
+- Practice: wait for the correct notes, loop a section with count-in, change speed and key, mute or hide tracks
+- Scored Mode, Free Mode (play and record) and Pitch Practice
+- Input from the piano on the screen (several fingers), the computer keyboard or a MIDI keyboard; output to MIDI devices
+- Sheet music with cursor, note names, chords and suggested or own fingerings; print or save as PDF
+- Customizable tracks, colors, particles, background, equalizer and hotkeys
 - 3 different soundfonts from https://github.com/gleitz/midi-js-soundfonts
+- Can be installed on the home screen, songs and instruments can be saved for offline use
+- Export and import of songs and settings
+
+#### Development :
+
+There is no build step. Serve the folder with any web server, for example:
+
+```
+python3 -m http.server 8000
+```
+
+Run the tests with `node --test tests/*.mjs`.
+
+New files have to be added to `js/data/appFiles.json`, otherwise they are missing offline.
 
 #### Libraries used:
 
 - pickr - Color Picker - https://github.com/Simonwep/pickr
-- jQuery
-- Bootstrap (only really use the glyphicons)
-- VexFlow for Sheet formatting & rendering.
+- Bootstrap (only the glyphicons)
+- VexFlow for sheet music rendering - https://github.com/0xfe/vexflow

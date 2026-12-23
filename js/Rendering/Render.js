@@ -14,11 +14,10 @@ import { isBlack } from "../Util.js"
 import { getTrackColor, isTrackDrawn } from "../player/Tracks.js"
 import { getPlayerState } from "../player/Player.js"
 import { InSongTextRenderer } from "./InSongTextRenderer.js"
+import { NoteLabelRender } from "./NoteLabelRender.js"
+import { getNoteColor } from "./NoteColors.js"
 
 const DEBUG = true
-
-const DEFAULT_LOOK_BACK_TIME = 4
-const LOOK_AHEAD_TIME = 10
 
 const PROGRESS_BAR_CANVAS_HEIGHT = 20
 
@@ -31,7 +30,11 @@ export class Render {
 		this.renderDimensions.registerResizeCallback(this.setupCanvases.bind(this))
 
 		setSettingCallback("particleBlur", this.setCtxBlur.bind(this))
+		;["showKeyBindings", "noteNameMode"].forEach(settingId =>
+			setSettingCallback(settingId, () => this.pianoRender.resize())
+		)
 
+		this.renderDimensions.showAll()
 		this.setupCanvases()
 
 		this.pianoRender = new PianoRender(this.renderDimensions)
@@ -67,6 +70,8 @@ export class Render {
 			this.ctxBG,
 			this.renderDimensions
 		)
+
+		this.noteLabelRender = new NoteLabelRender(this.ctx, this.renderDimensions)
 
 		this.mouseX = 0
 		this.mouseY = 0
@@ -133,12 +138,15 @@ export class Render {
 		let inputPlayedRenderInfos = this.getInputPlayedRenderInfos(playerState)
 		const time = this.getRenderTime(playerState)
 		const end = playerState.end
-		if (!playerState.loading && playerState.song) {
-			const measureLines = playerState.song
-				? playerState.song.getMeasureLines()
-				: []
+		if (playerState.song) {
+			const measureLines = playerState.song.getMeasureLines()
 
-			this.progressBarRender.render(time, end, playerState.song.markers)
+			this.progressBarRender.render(
+				time,
+				end,
+				playerState.song.markers,
+				playerState.loop
+			)
 			this.measureLinesRender.render(time, measureLines)
 			this.sustainRender.render(
 				time,
@@ -152,9 +160,23 @@ export class Render {
 				inputActiveRenderInfos,
 				inputPlayedRenderInfos
 			)
+			this.noteLabelRender.render(time, playerState.song, renderInfosByTrackMap)
 			this.markerRender.render(time, playerState.song.markers)
 			this.inSongTextRender.render(time, playerState.song.markers)
 		}
+
+		if (!playerState.song) {
+			this.progressBarRender.clear()
+			this.noteRender.render(
+				time,
+				{},
+				inputActiveRenderInfos,
+				inputPlayedRenderInfos
+			)
+		}
+		playerState.markedKeys.forEach(noteNumber =>
+			this.pianoRender.drawKeyMark(noteNumber, getSetting("inputNoteColor"))
+		)
 
 		this.overlayRender.render()
 
@@ -162,10 +184,10 @@ export class Render {
 			renderInfosByTrackMap,
 			this.mouseX,
 			this.mouseY,
-			this.renderDimensions.menuHeight
+			this.renderDimensions.menuHeight + this.renderDimensions.sheetHeight
 		)
 
-		if (getSetting("showBPM")) {
+		if (getSetting("showBPM") && playerState.song) {
 			this.drawBPM(playerState)
 		}
 	}
@@ -272,11 +294,10 @@ export class Render {
 			instrument: note.instrument,
 			track: note.track,
 			channel: note.channel,
+			note: note,
 			fillStyle: note.fillStyle
 				? note.fillStyle
-				: isKeyBlack
-				? getTrackColor(note.track).black
-				: getTrackColor(note.track).white,
+				: getNoteColor(note, isKeyBlack, getTrackColor(note.track)),
 			currentTime: time,
 			isBlack: isKeyBlack,
 			noteDims: noteDims,
@@ -301,7 +322,7 @@ export class Render {
 		this.ctx.fillText(
 			Math.round(playerState.bpm) + " BPM",
 			20,
-			this.renderDimensions.menuHeight + PROGRESS_BAR_CANVAS_HEIGHT + 12
+			this.renderDimensions.getTopHeight() + 8
 		)
 	}
 
@@ -415,7 +436,7 @@ export class Render {
 
 	isOnMainCanvas(position) {
 		return (
-			(position.x > this.renderDimensions.menuHeight &&
+			(position.y > this.renderDimensions.getTopHeight() &&
 				position.y < this.renderDimensions.getAbsolutePianoPosition()) ||
 			position.y >
 				this.renderDimensions.getAbsolutePianoPosition() +
@@ -439,5 +460,20 @@ export class Render {
 		this.pianoRender.repositionCanvases()
 		this.getProgressBarCanvas().style.top = menuHeight + "px"
 		this.noteRender.setMenuHeight(menuHeight)
+		this.backgroundRender.render()
+	}
+	onSheetHeightChanged(sheetHeight) {
+		this.renderDimensions.sheetHeight = sheetHeight
+		this.pianoRender.repositionCanvases()
+		this.backgroundRender.render()
+	}
+	/**
+	 * Adapts the piano to a newly loaded song
+	 */
+	onNewSong(song) {
+		this.pianoRender.setSongKey(song.getKeySignatures()[0].key)
+		if (this.renderDimensions.isSmallScreen()) {
+			this.renderDimensions.fitSong(song.getNoteRange())
+		}
 	}
 }

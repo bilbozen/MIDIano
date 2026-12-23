@@ -1,4 +1,3 @@
-import { getSetting } from "../settings/Settings.js"
 import {
 	createCompleteGainNode,
 	createContinuousGainNode
@@ -10,9 +9,9 @@ class AudioNote {
 		this.source.buffer = buffer
 	}
 
-	connectSource(context, gainNode) {
+	connectSource(output, gainNode) {
 		this.source.connect(gainNode)
-		this.getGainNode().connect(context.destination)
+		this.getGainNode().connect(output)
 	}
 	getGainNode() {
 		return this.gainNodeController.gainNode
@@ -32,7 +31,12 @@ class AudioNote {
 	}
 }
 
-export const createContinuousAudioNote = (context, buffer, volume) => {
+export const createContinuousAudioNote = (
+	context,
+	buffer,
+	volume,
+	output
+) => {
 	let audioNote = new AudioNote(context, buffer)
 
 	audioNote.gainNodeController = createContinuousGainNode(
@@ -41,7 +45,7 @@ export const createContinuousAudioNote = (context, buffer, volume) => {
 		volume
 	)
 
-	audioNote.connectSource(context, audioNote.gainNodeController.gainNode)
+	audioNote.connectSource(output, audioNote.gainNodeController.gainNode)
 	audioNote.play(context.currentTime)
 	return audioNote
 }
@@ -53,7 +57,8 @@ export const createCompleteAudioNote = (
 	volume,
 	isPlayalong,
 	context,
-	buffer
+	buffer,
+	output
 ) => {
 	let audioNote = new AudioNote(context, buffer)
 	const gainValue = getNoteGain(note, volume)
@@ -77,7 +82,7 @@ export const createCompleteAudioNote = (
 		isSustained
 	)
 
-	audioNote.connectSource(context, audioNote.getGainNode())
+	audioNote.connectSource(output, audioNote.getGainNode())
 
 	audioNote.play(contextTimes.start)
 	audioNote.endAt(
@@ -112,7 +117,6 @@ function getContextTimesForNote(
 function getPlayalongDelayCorrection(delayUntilNote) {
 	let delayCorrection = 0
 	if (delayUntilNote < 0) {
-		console.log("negative delay")
 		delayCorrection = -1 * (delayUntilNote - 0.1)
 		delayUntilNote = 0.1
 	}

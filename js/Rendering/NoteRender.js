@@ -124,15 +124,15 @@ export class NoteRender {
 
 	renderActiveNotesEffects(activeNotes) {
 		if (getSetting("showHitKeys")) {
-			if (activeNotes.white.length) {
-				this.ctx.fillStyle = activeNotes.white[0].fillStyle
-			}
-			activeNotes.white.forEach(note => this.renderActiveNoteEffect(note))
+			activeNotes.white.forEach(note => {
+				this.ctx.fillStyle = note.fillStyle
+				this.renderActiveNoteEffect(note)
+			})
 
-			if (activeNotes.black.length) {
-				this.ctx.fillStyle = activeNotes.black[0].fillStyle
-			}
-			activeNotes.black.forEach(note => this.renderActiveNoteEffect(note))
+			activeNotes.black.forEach(note => {
+				this.ctx.fillStyle = note.fillStyle
+				this.renderActiveNoteEffect(note)
+			})
 		}
 	}
 
@@ -209,21 +209,17 @@ export class NoteRender {
 
 		this.ctx.clip()
 		this.ctx.closePath()
-		this.ctx.fillStyle = playedWhiteNotes.length
-			? playedWhiteNotes[0].fillStyle
-			: ""
 
 		playedWhiteNotes.forEach(renderInfo => {
 			this.drawNoteAfter(renderInfo)
+			this.ctx.fillStyle = renderInfo.fillStyle
 			this.ctx.fill()
 			this.strokeActiveAndOthers(renderInfo)
 		})
 
-		this.ctx.fillStyle = playedBlackNotes.length
-			? playedBlackNotes[0].fillStyle
-			: ""
 		playedBlackNotes.forEach(renderInfo => {
 			this.drawNoteAfter(renderInfo)
+			this.ctx.fillStyle = renderInfo.fillStyle
 			this.ctx.fill()
 			this.strokeActiveAndOthers(renderInfo)
 		})
@@ -251,20 +247,16 @@ export class NoteRender {
 			: this.rectAbovePiano()
 		this.ctx.clip()
 		this.ctx.closePath()
-		this.ctx.fillStyle = incomingWhiteNotes.length
-			? incomingWhiteNotes[0].fillStyle
-			: ""
 		incomingWhiteNotes.forEach(renderInfo => {
 			this.drawNoteBefore(renderInfo)
+			this.ctx.fillStyle = renderInfo.fillStyle
 			this.ctx.fill()
 			this.strokeActiveAndOthers(renderInfo)
 		})
 
-		this.ctx.fillStyle = incomingBlackNotes.length
-			? incomingBlackNotes[0].fillStyle
-			: ""
 		incomingBlackNotes.forEach(renderInfo => {
 			this.drawNoteBefore(renderInfo)
+			this.ctx.fillStyle = renderInfo.fillStyle
 			this.ctx.fill()
 			this.strokeActiveAndOthers(renderInfo)
 		})
@@ -309,7 +301,6 @@ export class NoteRender {
 		this.ctx.strokeStyle = getSetting("strokeNotesColor")
 		this.ctx.lineWidth = getSetting("strokeNotesWidth")
 		this.ctx.fillStyle = getSetting("inputNoteColor")
-		let whiteActive = inputActiveNotes.filter(noteInfo => !noteInfo.isBlack)
 		inputActiveNotes.forEach(noteInfo => {
 			this.createNoteParticle(noteInfo)
 			this.pianoRender.drawActiveInputKey(

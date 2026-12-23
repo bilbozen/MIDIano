@@ -78,9 +78,9 @@ export class DebugRender {
 		c.lineWidth = 4
 
 		let lines = [
-			"Note: " + CONST.MIDI_NOTE_TO_KEY[renderInfo.noteNumber],
+			"Note: " + CONST.MIDI_NOTE_TO_KEY[renderInfo.noteNumber + 21],
 			"NoteNumber: " + renderInfo.noteNumber,
-			"MidiNoteNumber: " + renderInfo.midiNoteNumber,
+			"MidiNoteNumber: " + (renderInfo.noteNumber + 21),
 			"Start: " + renderInfo.timestamp,
 			"End: " + renderInfo.offTime,
 			"Duration: " + renderInfo.duration,

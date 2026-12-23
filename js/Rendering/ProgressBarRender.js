@@ -20,7 +20,10 @@ export class ProgressBarRender {
 		)
 		this.renderDimensions = renderDimensions
 	}
-	render(time, end, markers) {
+	clear() {
+		this.ctx.clearRect(0, 0, this.renderDimensions.windowWidth, 20)
+	}
+	render(time, end, markers, loop) {
 		this.ctx.clearRect(
 			0,
 			0,
@@ -33,6 +36,17 @@ export class ProgressBarRender {
 		ctx.fillRect(this.renderDimensions.windowWidth * progressPercent, 0, 2, 20)
 		ctx.fillStyle = "rgba(50,150,50,0.8)"
 		ctx.fillRect(0, 0, this.renderDimensions.windowWidth * progressPercent, 20)
+
+		if (loop && loop.enabled) {
+			const width = this.renderDimensions.windowWidth
+			const startX = (loop.getStartTime() / (end / 1000)) * width
+			const endX = Math.min(width, (loop.getEndTime() / (end / 1000)) * width)
+			ctx.fillStyle = "rgba(255,160,0,0.45)"
+			ctx.fillRect(startX, 0, endX - startX, 20)
+			ctx.fillStyle = "rgba(255,160,0,1)"
+			ctx.fillRect(startX, 0, 3, 20)
+			ctx.fillRect(endX - 3, 0, 3, 20)
+		}
 
 		let isShowingAMarker = false
 
@@ -71,11 +85,11 @@ export class ProgressBarRender {
 			ctx.fillStyle = "rgba(0,0,0,1)"
 			let showMilis = getSetting("showMiliseconds")
 			let text =
-				formatTime(Math.min(time, end), showMilis) +
+				formatTime(Math.min(time, end / 1000), showMilis) +
 				" / " +
 				formatTime(end / 1000, showMilis)
-			let wd = ctx.measureText(text).width
 			ctx.font = "14px Arial black"
+			let wd = ctx.measureText(text).width
 			ctx.fillText(text, this.renderDimensions.windowWidth / 2 - wd / 2, 15)
 		}
 	}

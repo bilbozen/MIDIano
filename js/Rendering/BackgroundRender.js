@@ -15,10 +15,35 @@ export class BackgroundRender {
 			this.col1 != getSetting("bgCol1") ||
 			this.col2 != getSetting("bgCol2") ||
 			this.col3 != getSetting("bgCol3") ||
+			this.colBlack != getSetting("bgColBlack") ||
+			this.reversed != getSetting("reverseNoteDirection") ||
 			this.pianoPosition != getSetting("pianoPosition")
 		) {
 			this.render()
 		}
+	}
+	/**
+	 * @param {HTMLImageElement|null} image drawn behind the note lanes
+	 */
+	setImage(image) {
+		this.image = image
+		this.render()
+	}
+	drawImage(c) {
+		const { windowWidth, windowHeight } = this.renderDimensions
+		const scale = Math.max(
+			windowWidth / this.image.naturalWidth,
+			windowHeight / this.image.naturalHeight
+		)
+		const width = this.image.naturalWidth * scale
+		const height = this.image.naturalHeight * scale
+		c.drawImage(
+			this.image,
+			(windowWidth - width) / 2,
+			(windowHeight - height) / 2,
+			width,
+			height
+		)
 	}
 	render() {
 		let c = this.ctx
@@ -29,12 +54,16 @@ export class BackgroundRender {
 			this.renderDimensions.windowHeight
 		)
 
+		if (this.image) this.drawImage(c)
+
 		let reversed = getSetting("reverseNoteDirection")
 		let bgHeight = reversed
 			? this.renderDimensions.windowHeight -
 			  this.renderDimensions.getAbsolutePianoPosition()
 			: this.renderDimensions.getAbsolutePianoPosition()
 		let bgY = reversed ? this.renderDimensions.getAbsolutePianoPosition() : 0
+		//Keeps the image visible behind the lanes
+		c.globalAlpha = this.image ? 0.4 : 1
 		const col1 = getSetting("bgCol1")
 		const col2 = getSetting("bgCol2")
 		const col3 = getSetting("bgCol3")
@@ -61,6 +90,17 @@ export class BackgroundRender {
 				whiteKey++
 			}
 		}
+		const colBlack = getSetting("bgColBlack")
+		c.fillStyle = colBlack
+		for (let i = 0; i < 88; i++) {
+			if (isBlack(i)) {
+				let dim = this.renderDimensions.getKeyDimensions(i)
+				c.fillRect(dim.x, bgY, dim.w, bgHeight)
+			}
+		}
+		c.globalAlpha = 1
+		this.colBlack = colBlack
+		this.reversed = reversed
 		this.col1 = col1
 		this.col2 = col2
 		this.col3 = col3

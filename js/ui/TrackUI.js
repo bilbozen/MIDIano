@@ -7,9 +7,6 @@ import {
 } from "../player/Tracks.js"
 import { getPlayer } from "../player/Player.js"
 import { SettingUI } from "./SettingUI.js"
-import { ElementHighlight } from "./ElementHighlight.js"
-import { Notification } from "./Notification.js"
-import { getMidiHandler } from "../MidiInputHandler.js"
 
 /**
  *  Handles creation of the Track-Divs that give control over volume, diplay, color...
@@ -40,7 +37,7 @@ export const createTrackDiv = trackId => {
 	)
 
 	clickableTitleDiv = DomHelper.createDivWithClass("clickableTitle")
-	let collapsed = instrumentName == "percussion" ? true : false
+	let collapsed = false
 
 	let glyph = DomHelper.getGlyphicon(collapsed ? "plus" : "minus")
 	glyph.classList.add("collapserGlyphSpan")
@@ -66,7 +63,7 @@ export const createTrackDiv = trackId => {
 		"trackName" + trackId,
 		"trackName"
 	)
-	trackName.innerHTML = trackObj.name || "Track " + trackId
+	trackName.textContent = trackObj.name
 
 	//Instrument
 	let currentInstrument = getPlayer().getCurrentTrackInstrument(trackObj.index)
@@ -75,14 +72,6 @@ export const createTrackDiv = trackId => {
 		"instrumentName"
 	)
 	instrumentName.innerHTML = currentInstrument
-
-	window.setInterval(
-		() =>
-			(instrumentName.innerHTML = getPlayer().getCurrentTrackInstrument(
-				trackObj.index
-			)),
-		2000
-	)
 
 	let btnGrp = DomHelper.createButtonGroup(false)
 
@@ -103,17 +92,6 @@ export const createTrackDiv = trackId => {
 			trackObj.volume = parseInt(value)
 		}
 	})
-	// DomHelper.createSliderWithLabel(
-	// 	"volume" + trackId,
-	// 	"Volume",
-	// 	trackObj.volume,
-	// 	0,
-	// 	200,
-	// 	1,
-	// 	ev => {
-	// 		trackObj.volume = parseInt(ev.target.value)
-	// 	}
-	// )
 
 	//Hide Track
 	hideButton = SettingUI.createSettingDiv({
@@ -159,21 +137,8 @@ export const createTrackDiv = trackId => {
 		value: trackObj.requiredToPlay,
 		isChecked: () => trackObj.requiredToPlay,
 		onChange: () => {
-			console.log(trackObj.requiredToPlay)
-			if (!trackObj.requiredToPlay) {
-				if (!getMidiHandler().isInputActive()) {
-					Notification.create(
-						"You have to choose a Midi Input Device to play along.",
-						5000
-					)
-					new ElementHighlight(document.querySelector("#midiInput"))
-
-					return
-				}
-				trackObj.requiredToPlay = true
-			} else {
-				trackObj.requiredToPlay = false
-			}
+			trackObj.requiredToPlay = !trackObj.requiredToPlay
+			getPlayer().playalong.reset()
 		}
 	})
 
@@ -184,13 +149,17 @@ export const createTrackDiv = trackId => {
 		onChange: colorString => {
 			trackDiv.style.borderLeft = "5px solid " + colorString
 			setTrackColor(trackId, "white", colorString)
+			getPlayer().saveSongSettings()
 		}
 	})
 	let colorPickerBlack = SettingUI.createColorSettingDiv({
 		type: "color",
 		label: "Black note color",
 		value: getTrackColor(trackId).black,
-		onChange: colorString => setTrackColor(trackId, "black", colorString)
+		onChange: colorString => {
+			setTrackColor(trackId, "black", colorString)
+			getPlayer().saveSongSettings()
+		}
 	})
 
 	DomHelper.appendChildren(btnGrp, [
@@ -211,5 +180,8 @@ export const createTrackDiv = trackId => {
 		btnGrp
 	])
 
+	const save = () => getPlayer().saveSongSettings()
+	trackDiv.addEventListener("change", save)
+	trackDiv.addEventListener("click", save)
 	return trackDiv
 }

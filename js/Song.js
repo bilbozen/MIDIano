@@ -1,4 +1,6 @@
 import { CONST } from "./data/CONST.js"
+import { estimateKey, transposeKey } from "./theory/Keys.js"
+
 export class Song {
 	constructor(midiData, fileName, name) {
 		this.fileName = fileName
@@ -22,8 +24,12 @@ export class Song {
 		this.channels = this.getDefaultChannels()
 		this.idCounter = 0
 
+		this.transpose = 0
+
 		this.processEvents(midiData)
-		console.log(this)
+		if (!this.activeTracks.length) {
+			throw new Error("This file contains no notes")
+		}
 	}
 	getStart() {
 		return this.getNoteSequence()[0].timestamp
@@ -56,31 +62,78 @@ export class Song {
 		return this.measureLines
 	}
 	setMeasureLines() {
-		let timeSignature = this.timeSignature || {
-			numerator: 4,
-			denominator: 4,
-			thirtySeconds: 8
-		}
-		let numerator = timeSignature.numerator || 4
-		let denominator = timeSignature.denominator || 4
-		let thirtySeconds = timeSignature.thirtyseconds || 8
-
-		let beatsPerMeasure = numerator / (denominator * (thirtySeconds / 32))
-		let skippedBeats = beatsPerMeasure - 1
 		this.measureLines = {}
-		Object.keys(this.temporalData.beatsBySecond).forEach(second => {
-			this.temporalData.beatsBySecond[second].forEach(beat => {
-				if (skippedBeats < beatsPerMeasure - 1) {
-					skippedBeats++
-					return
-				}
-				skippedBeats = 0
-				if (!this.measureLines.hasOwnProperty(second)) {
-					this.measureLines[second] = []
-				}
-				this.measureLines[second].push(beat)
-			})
+		this.getMeasures().forEach(measure => {
+			const second = Math.floor(measure.start / 1000)
+			if (!this.measureLines.hasOwnProperty(second)) {
+				this.measureLines[second] = []
+			}
+			this.measureLines[second].push(measure.start)
 		})
+	}
+	getMeasures() {
+		return this.temporalData.measures
+	}
+	/**
+	 * @param {Number} time in seconds
+	 */
+	getMeasureIndexAt(time) {
+		const measures = this.getMeasures()
+		let low = 0
+		let high = measures.length - 1
+		while (low < high) {
+			const mid = Math.ceil((low + high) / 2)
+			if (measures[mid].start <= time * 1000 + 1) low = mid
+			else high = mid - 1
+		}
+		return low
+	}
+	/**
+	 * Shifts all notes except percussion by the given amount of semitones.
+	 */
+	setTranspose(semitones) {
+		this.transpose = semitones
+		this.activeTracks.forEach(track =>
+			track.notes.forEach(note => {
+				if (note.channel != 9) {
+					note.noteNumber = note.midiNoteNumber - 21 + semitones
+				}
+			})
+		)
+	}
+	/**
+	 * Key signatures [{ tick, key, isMinor }] including the current transposition. "key" is the amount
+	 * of sharps (positive) or flats (negative). Estimated if the file doesn't contain any.
+	 */
+	getKeySignatures() {
+		if (!this.keySignatures) {
+			const signatures = this.temporalData.keySignatures
+			//Many files contain a meaningless default of C major.
+			const isMissing =
+				!signatures.length ||
+				(signatures.length == 1 &&
+					signatures[0].key == 0 &&
+					!signatures[0].isMinor)
+			this.keySignatures = isMissing
+				? [
+						{
+							tick: 0,
+							...estimateKey(
+								this.getNoteSequence().filter(note => note.channel != 9),
+								this.transpose
+							)
+						}
+				  ]
+				: signatures
+		}
+		return this.keySignatures.map(signature => ({
+			...signature,
+			key: transposeKey(signature.key, this.transpose)
+		}))
+	}
+	getKeySignatureAtTick(tick) {
+		const signatures = this.getKeySignatures()
+		return signatures.filter(s => s.tick <= tick).pop() || signatures[0]
 	}
 	setSustainPeriods() {
 		this.sustainPeriods = []
@@ -193,7 +246,7 @@ export class Song {
 
 		this.activeTracks.forEach((track, trackIndex) => {
 			track.notesBySeconds = {}
-			this.setNoteOffTimestamps(track.notes)
+			this.setNoteOffTimestamps(track.notes, midiData.temporalData)
 			this.setNoteSustainTimestamps(track.notes)
 			track.notes = track.notes.slice(0).filter(note => note.type == "noteOn")
 			track.notes.forEach(note => (note.track = trackIndex))
@@ -236,9 +289,9 @@ export class Song {
 		})
 	}
 	getNoteSequence() {
-		if (!this.notesSequence) {
+		if (!this.noteSequence) {
 			let tracks = []
-			for (let t in this.activeTracks) [tracks.push(this.activeTracks[t].notes)]
+			for (let t in this.activeTracks) tracks.push(this.activeTracks[t].notes)
 
 			this.noteSequence = [].concat
 				.apply([], tracks)
@@ -280,29 +333,35 @@ export class Song {
 		}
 	}
 
-	setNoteOffTimestamps(notes) {
-		for (let i = 0; i < notes.length; i++) {
-			let note = notes[i]
+	setNoteOffTimestamps(notes, temporalData) {
+		const openNotes = {}
+		const endNote = (note, end, velocity) => {
+			note.offTick = end.tick
+			note.offTime = end.timestamp
+			note.offVelocity = velocity
+			note.duration = note.offTime - note.timestamp
+		}
+		notes.forEach(note => {
+			const key = note.channel + "/" + note.noteNumber
+			if (!openNotes[key]) openNotes[key] = []
 			if (note.type == "noteOn") {
-				Song.findOffNote(i, notes.slice(0))
+				openNotes[key].push(note)
+			} else if (openNotes[key].length) {
+				endNote(openNotes[key].shift(), note, note.velocity)
 			}
-		}
-	}
-
-	static findOffNote(index, notes) {
-		let onNote = notes[index]
-		for (let i = index + 1; i < notes.length; i++) {
-			if (
-				notes[i].type == "noteOff" &&
-				onNote.noteNumber == notes[i].noteNumber
-			) {
-				onNote.offTime = notes[i].timestamp
-				onNote.offVelocity = notes[i].velocity
-				onNote.duration = onNote.offTime - onNote.timestamp
-
-				break
-			}
-		}
+		})
+		//Notes that are never released end with the song
+		const measures = temporalData.measures
+		const lastMeasure = measures[measures.length - 1]
+		Object.keys(openNotes).forEach(key =>
+			openNotes[key].forEach(note =>
+				endNote(
+					note,
+					{ tick: lastMeasure.endTick, timestamp: lastMeasure.end },
+					0
+				)
+			)
+		)
 	}
 
 	getDefaultChannels() {

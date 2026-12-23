@@ -1,9 +1,7 @@
-import { getPlayer } from "../player/Player.js"
 import { DomHelper } from "./DomHelper.js"
 
 export class ZoomUI {
-	constructor() {}
-	getContentDiv(render) {
+	getContentDiv(render, ui) {
 		let cont = DomHelper.createDivWithClass("zoomGroup btn-group")
 		//zoomIn
 		cont.appendChild(
@@ -27,14 +25,14 @@ export class ZoomUI {
 
 		//moveRight
 		cont.appendChild(
-			DomHelper.createGlyphiconButton("moveViewLeftButton", "arrow-right", () =>
+			DomHelper.createGlyphiconButton("moveViewRightButton", "arrow-right", () =>
 				render.renderDimensions.moveViewRight()
 			)
 		)
 		const fitSongButton = DomHelper.createTextButton(
 			"fitSongButton",
 			"Fit Song",
-			() => render.renderDimensions.fitSong(getPlayer().song.getNoteRange())
+			() => ui.fitSong()
 		)
 		fitSongButton.style.float = "none"
 		//FitSong

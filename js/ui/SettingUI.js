@@ -1,6 +1,5 @@
-import { resetSettingsToDefault } from "../settings/Settings.js"
+import { resetSettingsToDefault, runSettingAction } from "../settings/Settings.js"
 import { DomHelper } from "../ui/DomHelper.js"
-import { groupArrayBy } from "../Util.js"
 /**
  * Class to create the DOM Elements used to manipulate the settings.
  */
@@ -143,13 +142,25 @@ export class SettingUI {
 				return SettingUI.createSliderSettingDiv(setting)
 			case "color":
 				return SettingUI.createColorSettingDiv(setting)
+			case "action":
+				return SettingUI.createActionSettingDiv(setting)
 		}
+	}
+	static createActionSettingDiv(setting) {
+		let el = DomHelper.createDivWithClass("settingContainer actionSetting")
+		el.appendChild(
+			DomHelper.createTextButton(setting.id + "Action", setting.label, () =>
+				runSettingAction(setting.id)
+			)
+		)
+		return el
 	}
 	static createListSettingDiv(setting) {
 		let el = DomHelper.createInputSelect(
 			setting.label,
 			setting.list,
-			setting.onChange
+			setting.onChange,
+			setting.value
 		)
 		el.classList.add("settingContainer")
 		return el

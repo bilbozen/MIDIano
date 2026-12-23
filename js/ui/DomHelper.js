@@ -1,5 +1,8 @@
 import { replaceAllString } from "../Util.js"
 
+//More than two device pixels per pixel cost a lot of performance for little visible gain.
+const getPixelRatio = () => Math.min(2, window.devicePixelRatio || 1)
+
 export class DomHelper {
 	static createCanvas(width, height, styles) {
 		return DomHelper.createElement("canvas", styles, {
@@ -11,15 +14,21 @@ export class DomHelper {
 		return DomHelper.createDivWithIdAndClass("loadSpinner", "loader")
 	}
 	static setCanvasSize(cnv, width, height) {
-		if (cnv.width != width) {
-			cnv.width = width
+		const ratio = getPixelRatio()
+		const pixelWidth = Math.round(width * ratio)
+		const pixelHeight = Math.round(height * ratio)
+		if (cnv.width != pixelWidth) {
+			cnv.width = pixelWidth
 		}
-		if (cnv.height != height) {
-			cnv.height = height
+		if (cnv.height != pixelHeight) {
+			cnv.height = pixelHeight
 		}
+		cnv.style.width = width + "px"
+		cnv.style.height = height + "px"
+		cnv.getContext("2d").setTransform(ratio, 0, 0, ratio, 0, 0)
 	}
 	static replaceGlyph(element, oldIcon, newIcon) {
-		element.children.forEach(childNode => {
+		Array.from(element.children).forEach(childNode => {
 			if (childNode.classList.contains("glyphicon-" + oldIcon)) {
 				childNode.className = childNode.className.replace(
 					"glyphicon-" + oldIcon,
@@ -307,7 +316,7 @@ export class DomHelper {
 		return el
 	}
 
-	static createInputSelect(title, items, callback) {
+	static createInputSelect(title, items, callback, value) {
 		let selectBox = DomHelper.createDivWithId(title)
 		let label = DomHelper.createElementWithClass(
 			"inputSelectLabel",
@@ -333,6 +342,9 @@ export class DomHelper {
 			)
 			selectTag.appendChild(option)
 		})
+		if (value !== undefined) {
+			selectTag.value = value
+		}
 		selectBox.addEventListener("change", ev => {
 			callback(selectTag.value)
 		})

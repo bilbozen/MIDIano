@@ -1,0 +1,15 @@
+{
+	"name": "Midiano",
+	"short_name": "Midiano",
+	"description": "Piano learning app for MIDI and MusicXML files",
+	"start_url": "./index.html",
+	"scope": "./",
+	"display": "fullscreen",
+	"display_override": ["fullscreen", "standalone"],
+	"background_color": "#191919",
+	"theme_color": "#424242",
+	"icons": [
+		{ "src": "./images/icon-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "./images/icon-512.png", "sizes": "512x512", "type": "image/png" }
+	]
+}

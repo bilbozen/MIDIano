@@ -1,50 +1,89 @@
 import { MidiLoader } from "../MidiLoader.js"
+import { MusicXmlLoader } from "../MusicXmlLoader.js"
 import { Song } from "../Song.js"
 import { AudioPlayer } from "../audio/AudioPlayer.js"
 import { getLoader } from "../ui/Loader.js"
-import { getSetting } from "../settings/Settings.js"
-import { getMidiHandler } from "../MidiInputHandler.js"
-import { getCurrentMicNote } from "../MicInputHandler.js"
 import {
+	getSetting,
+	setSetting,
+	setSettingCallback
+} from "../settings/Settings.js"
+import { getMidiHandler } from "../MidiInputHandler.js"
+import {
+	getTrackSettings,
 	getTrackVolume,
 	isAnyTrackPlayalong,
-	isTrackRequiredToPlay,
 	setupTracks
 } from "./Tracks.js"
 import { Notification } from "../ui/Notification.js"
+import { loadSongSettings, updateSongSettings } from "../storage/SongLibrary.js"
+import { assignHands } from "../theory/Hands.js"
+import { Loop } from "./Loop.js"
+import { Playalong } from "./Playalong.js"
 
 const LOOK_AHEAD_TIME = 0.2
 const LOOK_AHEAD_TIME_WHEN_PLAYALONG = 0.02
+const START_DELAY = -2.5
+//Longest part of the song that is played in one update, in seconds
+const MAX_STEP = 0.1
+const MIN_SPEED = 0.1
+const MAX_SPEED = 10
+const MAX_TRANSPOSE = 12
+
+export const MODE_SONG = "song"
+export const MODE_SCORED = "scored"
+export const MODE_FREE = "free"
+export const MODE_PITCH = "pitch"
 
 class Player {
 	constructor() {
 		this.audioPlayer = new AudioPlayer()
+		this.playalong = new Playalong()
 
-		getMidiHandler().setNoteOnCallback(this.addInputNoteOn.bind(this))
+		getMidiHandler().setNoteOnCallback((noteNumber, velocity) =>
+			this.addInputNoteOn(
+				noteNumber,
+				velocity,
+				getSetting("midiInputSound") && !getMidiHandler().isOutputActive()
+			)
+		)
 		getMidiHandler().setNoteOffCallback(this.addInputNoteOff.bind(this))
+		getMidiHandler().setPedalCallback(this.setInputPedal.bind(this))
 
-		this.startDelay = -2.5
+		this.mode = MODE_SONG
+		this.startDelay = START_DELAY
 		this.lastTime = this.audioPlayer.getContextTime()
 		this.progress = 0
+		this.scrollOffset = 0
 		this.paused = true
-		this.playing = false
 		this.scrolling = 0
-		this.loadedSongs = new Set()
-		this.muted = false
-		this.volume = 100
-		this.mutedAtVolume = 100
+		this.countInEnd = 0
+		this.noteSequence = []
+		this.nextBeatIndex = 0
 		this.soundfontName = getSetting("soundfontName")
+		this.audioPlayer.soundfontName = this.soundfontName
 		this.inputInstrument = "acoustic_grand_piano"
-		this.lastMicNote = -1
 
 		this.newSongCallbacks = []
+		this.stateCallbacks = []
+		this.inputListeners = []
 		this.inputActiveNotes = {}
 		this.inputPlayedNotes = []
+		this.isPedalDown = false
+		this.pedaledNotes = []
 
 		this.playbackSpeed = 1
 
-		console.log("Player created.")
+		setSettingCallback("soundfontName", () => {
+			if (getSetting("soundfontName") != this.soundfontName) {
+				this.switchSoundfont(getSetting("soundfontName"))
+			}
+		})
+
 		this.playTick()
+	}
+	get volume() {
+		return this.muted ? 0 : parseInt(getSetting("masterVolume"))
 	}
 	getState() {
 		let time = this.getTime()
@@ -52,30 +91,59 @@ class Player {
 			time: time,
 			ctxTime: this.audioPlayer.getContextTime(),
 			end: this.song ? this.song.getEnd() : 0,
-			loading: this.audioPlayer.loading,
-			song: this.song,
+			song: this.hasSongMode() ? this.song : null,
+			loop: this.loop,
+			markedKeys: this.getMarkedKeys(),
 			inputActiveNotes: this.inputActiveNotes,
 			inputPlayedNotes: this.inputPlayedNotes,
 			bpm: this.getBPM(time)
 		}
 	}
+	getMarkedKeys() {
+		if (this.mode != MODE_SONG || !getSetting("playalongMarkKeys")) return []
+		return this.playalong.getMissingKeys()
+	}
+	hasSongMode() {
+		return this.mode == MODE_SONG || this.mode == MODE_SCORED
+	}
+	setMode(mode) {
+		this.pause()
+		this.playalong.reset()
+		this.inputPlayedNotes = []
+		this.scoredTracks = []
+		this.mode = mode
+		this.notifyStateChange()
+	}
 	addNewSongCallback(callback) {
 		this.newSongCallbacks.push(callback)
 	}
-	switchSoundfont(soundfontName) {
-		this.wasPaused = this.paused
+	/**
+	 * The callback is called whenever the player starts, stops or the speed, loop or mode changes.
+	 */
+	addStateCallback(callback) {
+		this.stateCallbacks.push(callback)
+	}
+	notifyStateChange() {
+		this.stateCallbacks.forEach(callback => callback())
+	}
+	/**
+	 * @param {Object} listener { onNoteOn(noteNumber, velocity), onNoteOff(noteNumber), onPedal(isDown) }
+	 * @returns {Function} removes the listener
+	 */
+	addInputListener(listener) {
+		this.inputListeners.push(listener)
+		return () => {
+			this.inputListeners = this.inputListeners.filter(l => l != listener)
+		}
+	}
+	async switchSoundfont(soundfontName) {
+		const wasPaused = this.paused
 		this.pause()
 		getLoader().startLoad()
-		let nowTime = window.performance.now()
 		this.soundfontName = soundfontName
-		this.audioPlayer.switchSoundfont(soundfontName, this.song).then(resolve => {
-			window.setTimeout(() => {
-				if (!this.wasPaused) {
-					this.resume()
-				}
-				getLoader().stopLoad()
-			}, Math.max(0, 500 - (window.performance.now() - nowTime)))
-		})
+		await this.audioPlayer.switchSoundfont(soundfontName, this.song)
+		getLoader().stopLoad()
+		if (!wasPaused) this.resume()
 	}
 
 	getTimeWithScrollOffset(scrollOffset) {
@@ -84,86 +152,225 @@ class Player {
 	getTime() {
 		return this.progress + this.startDelay - this.scrollOffset
 	}
+	/**
+	 * The time between two updates of the player, needed to judge the timing of played notes.
+	 */
+	getExactTime() {
+		if (this.paused || this.countInEnd > this.audioPlayer.getContextTime()) {
+			return this.getTime()
+		}
+		return (
+			this.getTime() +
+			//The player never advances more than this per update
+			Math.min(
+				MAX_STEP,
+				(this.audioPlayer.getContextTime() - this.lastTime) * this.playbackSpeed
+			)
+		)
+	}
 	getTimeWithoutScrollOffset() {
 		return this.progress + this.startDelay
 	}
 	setTime(seconds) {
-		this.audioPlayer.stopAllSources()
+		if (!this.song) return
+		this.stopSounds()
+		this.countInEnd = 0
 		this.progress += seconds - this.getTime()
 		this.resetNoteSequence()
 	}
-	increaseSpeed(val) {
-		this.playbackSpeed = Math.max(
-			0,
-			Math.round((this.playbackSpeed + val) * 100) / 100
+	/**
+	 * Jumps to a part of the song.
+	 *
+	 * @param {Number} seconds
+	 */
+	seek(seconds) {
+		if (!this.song) return
+		this.setTime(
+			Math.max(this.startDelay, Math.min(this.song.getEnd() / 1000, seconds))
 		)
 	}
-	getChannel(track) {
-		if (this.song.activeTracks[track].notes.length) {
-			return this.channels[this.song.activeTracks[track].notes[0].channel]
-		}
+	setSpeed(speed) {
+		this.playbackSpeed = Math.max(
+			MIN_SPEED,
+			Math.min(MAX_SPEED, Math.round(speed * 100) / 100)
+		)
+		this.notifyStateChange()
+	}
+	increaseSpeed(val) {
+		this.setSpeed(this.playbackSpeed + val)
+	}
+	setMuted(isMuted) {
+		this.muted = isMuted
+		this.notifyStateChange()
+	}
+	changeVolume(val) {
+		setSetting("masterVolume", Math.max(0, Math.min(100, this.volume + val)))
+		this.muted = false
+		this.notifyStateChange()
 	}
 	getCurrentTrackInstrument(trackIndex) {
-		let i = 0
-		let noteSeq = this.song.getNoteSequence()
-		let nextNote = noteSeq[i]
-		while (nextNote.track != trackIndex && i < noteSeq.length - 1) {
-			i++
-			nextNote = noteSeq[i]
-		}
-		if (nextNote.track == trackIndex) {
-			return nextNote.instrument
-		}
+		return this.song.activeTracks[trackIndex].notes[0].instrument
+	}
+	setTranspose(semitones) {
+		if (!this.song) return
+		this.stopSounds()
+		this.playalong.reset()
+		this.song.setTranspose(
+			Math.max(-MAX_TRANSPOSE, Math.min(MAX_TRANSPOSE, semitones))
+		)
+		this.resetNoteSequence()
+		this.saveSongSettings()
+		this.newSongCallbacks.forEach(callback => callback(this.song, true))
+	}
+	/**
+	 * Changes the loop and saves it for the current song.
+	 *
+	 * @param {Function} change gets the loop as argument
+	 */
+	changeLoop(change) {
+		if (!this.loop) return
+		change(this.loop)
+		this.saveSongSettings()
+		this.notifyStateChange()
+	}
+	saveSongSettings() {
+		if (!this.song || !this.song.id) return
+		updateSongSettings(this.song.id, {
+			loop: this.loop.toJSON(),
+			transpose: this.song.transpose,
+			tracks: getTrackSettings()
+		})
 	}
 
-	async loadSong(theSong, fileName, name) {
-		this.audioPlayer.stopAllSources()
+	/**
+	 * @param {ArrayBuffer} data content of a midi or MusicXML file
+	 * @param {Object} info { id, fileName, name }
+	 * @returns {Boolean} whether the song could be loaded
+	 */
+	async loadSong(data, { id, fileName, name }) {
+		this.pause()
 		getLoader().startLoad()
-		getLoader().setLoadMessage("Loading " + fileName + ".")
-		if (this.audioPlayer.isRunning()) {
-			this.audioPlayer.suspend()
-		}
-
-		this.loading = true
-
-		getLoader().setLoadMessage("Parsing Midi File.")
+		getLoader().setLoadMessage("Loading " + name)
 		try {
-			let midiFile = await MidiLoader.loadFile(theSong)
-			this.setSong(new Song(midiFile, fileName, name))
+			const parsed = MusicXmlLoader.isMusicXml(data)
+				? await MusicXmlLoader.parse(data)
+				: MidiLoader.parse(data)
+			const song = new Song(parsed, fileName, name)
+			song.id = id
+			assignHands(song)
+
 			getLoader().setLoadMessage("Loading Instruments")
-
-			await this.audioPlayer.loadInstrumentsForSong(this.song)
-
-			getLoader().setLoadMessage("Creating Buffers")
-			return this.audioPlayer.loadBuffers().then(v => getLoader().stopLoad())
+			//Sets the instrument of every note
+			const instruments = song.getAllInstruments()
+			const settings = id ? await loadSongSettings(id) : {}
+			await this.audioPlayer.loadInstruments([
+				...new Set([this.inputInstrument, ...instruments])
+			])
+			this.setSong(song, settings)
+			if (id) updateSongSettings(id, { lastPlayed: Date.now() })
+			return true
 		} catch (error) {
-			console.log(error)
-			Notification.create("Couldn't read Midi-File - " + error, 2000)
+			console.error(error)
+			Notification.create(
+				"Couldn't read the file - " + (error.message || error),
+				4000
+			)
+			return false
+		} finally {
 			getLoader().stopLoad()
 		}
 	}
 
-	setSong(song) {
-		this.pause()
-		this.playing = false
-		this.paused = true
-		this.wasPaused = true
+	setSong(song, settings = {}) {
+		this.playalong.reset()
 		this.progress = 0
 		this.scrollOffset = 0
+		this.inputPlayedNotes = []
 		this.song = song
-		if (this.loadedSongs.has(song)) {
-			this.loadedSongs.add(song)
+		song.fingering = settings.fingering || {}
+		if (settings.transpose) song.setTranspose(settings.transpose)
+		this.loop = new Loop(song, settings.loop)
+		setupTracks(song.activeTracks, settings.tracks)
+		this.resetNoteSequence()
+		this.newSongCallbacks.forEach(callback => callback(song, false))
+		this.notifyStateChange()
+	}
+	setFinger(note, finger) {
+		if (finger) this.song.fingering[note.id] = finger
+		else delete this.song.fingering[note.id]
+		if (this.song.id) {
+			updateSongSettings(this.song.id, { fingering: this.song.fingering })
 		}
-		setupTracks(song.activeTracks)
-		this.newSongCallbacks.forEach(callback => callback())
 	}
 	startPlay() {
-		console.log("Starting Song")
-		this.wasPaused = false
-
-		this.resetNoteSequence()
-		this.lastTime = this.audioPlayer.getContextTime()
+		if (!this.song || !this.paused || !this.hasSongMode()) return
+		this.audioPlayer.resume()
+		if (this.isLoopActive()) {
+			const time = this.getTime()
+			if (time < this.loop.getStartTime() || this.isLoopEndReached(time)) {
+				this.restartLoop()
+				this.resume()
+				return
+			}
+		}
+		if (this.isSongEnded(this.getTime())) this.restart()
+		this.startCountIn(parseInt(getSetting("countInBeats")), true)
 		this.resume()
+	}
+	togglePlay() {
+		if (this.paused) this.startPlay()
+		else this.pause()
+	}
+	/**
+	 * Goes back to the beginning of the song or the loop.
+	 */
+	restart() {
+		if (!this.song) return
+		this.scrolling = 0
+		if (this.isLoopActive()) {
+			this.restartLoop()
+			return
+		}
+		this.setTime(this.startDelay)
+	}
+	isLoopActive() {
+		return !!(this.loop && this.loop.enabled && this.mode == MODE_SONG)
+	}
+	isLoopEndReached(time) {
+		return (
+			this.isLoopActive() &&
+			getSetting("loopAutoReset") &&
+			time >= this.loop.getEndTime()
+		)
+	}
+	restartLoop() {
+		this.setTime(this.loop.getStartTime())
+		this.startCountIn(
+			parseInt(getSetting("loopDelayBeats")),
+			getSetting("loopCountIn")
+		)
+	}
+	/**
+	 * Holds the song for the given amount of beats.
+	 */
+	startCountIn(beats, isAudible) {
+		if (!beats) return
+		const measure =
+			this.song.getMeasures()[
+				this.song.getMeasureIndexAt(Math.max(0, this.getTime()))
+			]
+		const beatLength =
+			((60 / this.getBPM(this.getTime())) * (4 / measure.denominator)) /
+			this.playbackSpeed
+		if (isAudible) {
+			for (let i = 0; i < beats; i++) {
+				this.audioPlayer.playBeat(
+					i * beatLength,
+					(beats - i) % measure.numerator == 0
+				)
+			}
+		}
+		this.countInEnd = this.audioPlayer.getContextTime() + beats * beatLength
 	}
 	handleScroll(stacksize) {
 		if (this.scrolling != 0) {
@@ -182,8 +389,6 @@ class Player {
 				this.scrolling = 0
 				newScrollOffset =
 					this.getTimeWithoutScrollOffset() - (1 + this.song.getEnd() / 1000)
-				this.scrollOffset + (1 + this.song.getEnd() / 1000 - this.getTime()) ||
-					this.scrollOffset
 			}
 
 			//limit scroll past beginning
@@ -221,157 +426,104 @@ class Player {
 		}
 	}
 	getBPM(time) {
-		let val = 0
-		if (this.song) {
-			for (let i = this.song.temporalData.bpms.length - 1; i >= 0; i--) {
-				if (time * 1000 > this.song.temporalData.bpms[i].timestamp) {
-					val = this.song.temporalData.bpms[i].bpm
-					break
-				}
-			}
+		if (!this.song) return 0
+		const bpms = this.song.temporalData.bpms
+		for (let i = bpms.length - 1; i > 0; i--) {
+			if (time * 1000 >= bpms[i].timestamp) return bpms[i].bpm
 		}
-		return val
+		return bpms[0].bpm
 	}
 	playTick() {
+		this.update()
+		window.requestAnimationFrame(this.playTick.bind(this))
+	}
+	update() {
 		let currentContextTime = this.audioPlayer.getContextTime()
-
 		let delta = (currentContextTime - this.lastTime) * this.playbackSpeed
 
-		//Setting doesnt exist yet. Pitch detection is too bad for a whole piano.
-		this.addMicInputNotes()
-
-		this.clearOldPlayedInputNotes()
-
 		//cap max updaterate.
-		if (delta < 0.0069) {
-			this.requestNextTick()
-			return
-		}
+		if (delta < 0.0069) return
+		this.lastTime = currentContextTime
+
+		if (this.paused || this.scrolling != 0 || !this.song) return
+		if (currentContextTime < this.countInEnd) return
 
 		let oldProgress = this.progress
-		this.lastTime = currentContextTime
-		if (!this.paused && this.scrolling == 0) {
-			this.progress += Math.min(0.1, delta)
-		} else {
-			this.requestNextTick()
-			return
-		}
-
-		let soundfontName = getSetting("soundfontName")
-		if (soundfontName != this.soundfontName) {
-			this.switchSoundfont(soundfontName)
-			this.requestNextTick()
-			return
-		}
-
+		this.progress += Math.min(MAX_STEP, delta)
 		let currentTime = this.getTime()
 
-		if (this.isSongEnded(currentTime - 5)) {
+		if (this.isLoopEndReached(currentTime)) {
+			this.restartLoop()
+			return
+		}
+		if (this.isSongEnded(currentTime - (this.mode == MODE_SCORED ? 1 : 5))) {
 			this.pause()
-			this.requestNextTick()
+			if (this.onSongEnd) this.onSongEnd()
 			return
 		}
 		if (getSetting("enableMetronome")) {
 			this.playMetronomeBeats(currentTime)
 		}
 		while (this.isNextNoteReached(currentTime)) {
-			let toRemove = 0
-			forLoop: for (let i = 0; i < this.noteSequence.length; i++) {
-				if (currentTime > 0.05 + this.noteSequence[i].timestamp / 1000) {
-					toRemove++
-				} else {
-					break forLoop
+			const note = this.noteSequence[0]
+			if (this.isWaitingRequired(note)) {
+				if (
+					!this.playalong.canContinue(this.noteSequence, this.inputActiveNotes)
+				) {
+					this.progress = oldProgress
+					break
 				}
-			}
-			if (toRemove > 0) {
-				this.noteSequence.splice(0, toRemove)
-			}
-
-			if (
-				this.noteSequence[0] &&
-				(!isTrackRequiredToPlay(this.noteSequence[0].track) ||
-					this.isInputKeyPressed(this.noteSequence[0].noteNumber))
-			) {
-				this.playNote(this.noteSequence.shift())
+				const played = this.playalong.takeWaitingNotes()
+				played.forEach(playedNote => this.playNote(playedNote))
+				this.noteSequence = this.noteSequence.filter(
+					nextNote => !played.includes(nextNote)
+				)
 			} else {
-				this.progress = oldProgress
-				break
+				this.playNote(this.noteSequence.shift())
 			}
 		}
-
-		this.requestNextTick()
+	}
+	isWaitingRequired(note) {
+		return (
+			this.mode == MODE_SONG &&
+			this.playalong.isRequired(note) &&
+			!this.loop.isNoteMuted(note)
+		)
 	}
 
 	playMetronomeBeats(currentTime) {
-		this.playedBeats = this.playedBeats || {}
-		let beatsBySecond = getCurrentSong().temporalData.beatsBySecond
-		let secondsToCheck = [Math.floor(currentTime), Math.floor(currentTime) + 1]
-		secondsToCheck.forEach(second => {
-			if (beatsBySecond[second]) {
-				beatsBySecond[second].forEach(beatTimestamp => {
-					if (
-						!this.playedBeats.hasOwnProperty(beatTimestamp) &&
-						beatTimestamp / 1000 < currentTime + 0.5
-					) {
-						let newMeasure =
-							getCurrentSong().measureLines[Math.floor(beatTimestamp / 1000)] &&
-							getCurrentSong().measureLines[
-								Math.floor(beatTimestamp / 1000)
-							].includes(beatTimestamp)
-						this.playedBeats[beatTimestamp] = true
-						this.audioPlayer.playBeat(
-							beatTimestamp / 1000 - currentTime,
-							newMeasure
-						)
-					}
-				})
-			}
-		})
-	}
-
-	clearOldPlayedInputNotes() {
-		//TODO - Clear those that arent displayed anymore.. And/Or save them somewhere for playback.
-	}
-
-	addMicInputNotes() {
-		if (getSetting("micInputEnabled")) {
-			let currentMicNote = getCurrentMicNote()
-
-			// console.log(currentMicFrequency)
-			if (this.lastMicNote != currentMicNote) {
-				if (this.lastMicNote > -1) {
-					this.addInputNoteOff(this.lastMicNote)
-				}
-				if (currentMicNote > -1) {
-					this.addInputNoteOn(currentMicNote)
-				}
-			}
-			this.lastMicNote = currentMicNote
-		}
-	}
-
-	requestNextTick() {
-		window.requestAnimationFrame(this.playTick.bind(this))
-	}
-
-	isInputKeyPressed(noteNumber) {
-		if (
-			this.inputActiveNotes.hasOwnProperty(noteNumber) &&
-			!this.inputActiveNotes[noteNumber].wasUsed
+		const beats = this.song.temporalData.beats
+		while (
+			beats[this.nextBeatIndex] &&
+			beats[this.nextBeatIndex].timestamp / 1000 <
+				currentTime + LOOK_AHEAD_TIME * this.playbackSpeed
 		) {
-			this.inputActiveNotes[noteNumber].wasUsed = true
-			return true
+			const beat = beats[this.nextBeatIndex++]
+			const isAfterLoop =
+				this.isLoopActive() &&
+				getSetting("loopAutoReset") &&
+				beat.timestamp / 1000 >= this.loop.getEndTime() - 0.001
+			if (!isAfterLoop) {
+				this.audioPlayer.playBeat(
+					Math.max(
+						0,
+						(beat.timestamp / 1000 - currentTime) / this.playbackSpeed
+					),
+					beat.isMeasureStart
+				)
+			}
 		}
-		return false
 	}
+
 	isSongEnded(currentTime) {
 		return currentTime >= this.song.getEnd() / 1000
 	}
 
 	isNextNoteReached(currentTime) {
-		let lookahead = isAnyTrackPlayalong()
-			? LOOK_AHEAD_TIME_WHEN_PLAYALONG
-			: LOOK_AHEAD_TIME
+		let lookahead =
+			this.mode == MODE_SONG && isAnyTrackPlayalong()
+				? LOOK_AHEAD_TIME_WHEN_PLAYALONG
+				: LOOK_AHEAD_TIME
 		return (
 			this.noteSequence.length &&
 			this.noteSequence[0].timestamp / 1000 <
@@ -380,44 +532,58 @@ class Player {
 	}
 
 	stop() {
+		this.pause()
 		this.progress = 0
 		this.scrollOffset = 0
-		this.playing = false
-		this.pause()
+		if (this.song) this.resetNoteSequence()
 	}
 	resume() {
-		if (!this.song || !this.paused) return
-		console.log("Resuming Song")
+		if (!this.song || !this.paused || !this.hasSongMode()) return
 		this.paused = false
+		this.lastTime = this.audioPlayer.getContextTime()
 		this.resetNoteSequence()
 		this.audioPlayer.resume()
+		this.notifyStateChange()
 	}
 	resetNoteSequence() {
-		this.noteSequence = this.song.getNoteSequence()
-		this.noteSequence = this.noteSequence.filter(
-			note => note.timestamp > this.getTime()
-		)
-		this.inputActiveNotes = {}
-		this.playedBeats = {}
+		const time = this.getTime() * 1000
+		const isLoopStart =
+			this.isLoopActive() &&
+			Math.abs(time - this.loop.getStartTime() * 1000) < 1
+		const start = isLoopStart ? time - 30 : time
+		this.noteSequence = this.song
+			.getNoteSequence()
+			.filter(note => note.timestamp >= start - 0.001)
+		const beats = this.song.temporalData.beats
+		this.nextBeatIndex = beats.findIndex(beat => beat.timestamp >= time - 1)
+		if (this.nextBeatIndex == -1) this.nextBeatIndex = beats.length
+		this.playalong.reset()
 	}
 
 	pause() {
-		console.log("Pausing Song")
-		this.pauseTime = this.getTime()
+		if (this.paused) return
 		this.paused = true
+		this.countInEnd = 0
+		this.stopSounds()
+		this.notifyStateChange()
+	}
+	stopSounds() {
+		this.audioPlayer.stopAllSources()
+		getMidiHandler().stopAllNotes()
 	}
 
 	playNote(note) {
-		if (!note.hasOwnProperty("channel") || !note.hasOwnProperty("noteNumber")) {
-			return
-		}
+		if (this.loop.isNoteMuted(note) && this.isLoopActive()) return
 		let currentTime = this.getTime()
+		const volume = this.getNoteVolume(note)
 
 		if (getMidiHandler().isOutputActive()) {
+			const velocity = Math.min(127, Math.round(note.velocity * volume))
+			if (velocity < 1) return
 			getMidiHandler().playNote(
 				note.noteNumber + 21,
-				note.velocity,
-				note.noteOffVelocity,
+				velocity,
+				note.offVelocity,
 				(note.timestamp - currentTime * 1000) / this.playbackSpeed,
 				(note.offTime - currentTime * 1000) / this.playbackSpeed
 			)
@@ -426,54 +592,100 @@ class Player {
 				currentTime,
 				note,
 				this.playbackSpeed,
-				this.getNoteVolume(note),
-				isAnyTrackPlayalong()
+				volume,
+				this.mode == MODE_SONG && isAnyTrackPlayalong()
 			)
 		}
 	}
 	getNoteVolume(note) {
+		if (
+			this.mode == MODE_SCORED &&
+			getSetting("scoredMuteOwnTracks") &&
+			this.isPlayedByUser(note)
+		) {
+			return 0
+		}
 		return (
 			(this.volume / 100) *
 			(getTrackVolume(note.track) / 100) *
 			(note.channelVolume / 127)
 		)
 	}
+	/**
+	 * Can be replaced by a mode in which the user plays a part of the song.
+	 */
+	isPlayedByUser() {
+		return false
+	}
 
-	addInputNoteOn(noteNumber) {
+	/********* INPUT *********/
+
+	async prepareInput() {
+		this.audioPlayer.resume()
+		await this.audioPlayer.loadInstruments([this.inputInstrument])
+	}
+	addInputNoteOn(noteNumber, velocity = 100, isAudible = true) {
+		if (noteNumber < 0 || noteNumber > 87) return
 		if (this.inputActiveNotes.hasOwnProperty(noteNumber)) {
-			console.log("NOTE ALREADY PLAING")
-			this.audioPlayer.noteOffContinuous(
-				this.inputActiveNotes[noteNumber].audioNote
-			)
-			delete this.inputActiveNotes[noteNumber]
+			this.addInputNoteOff(noteNumber)
 		}
-		let audioNote = this.audioPlayer.createContinuousNote(
-			noteNumber,
-			this.volume,
-			this.inputInstrument
-		)
-		let activeNoteObj = {
-			audioNote: audioNote,
+		this.inputActiveNotes[noteNumber] = {
+			audioNote: isAudible
+				? this.audioPlayer.createContinuousNote(
+						noteNumber,
+						(this.volume * velocity) / 100,
+						this.inputInstrument
+				  )
+				: null,
 			wasUsed: false,
 			noteNumber: noteNumber,
+			velocity: velocity,
 			timestamp: this.audioPlayer.getContextTime() * 1000
 		}
-
-		this.inputActiveNotes[noteNumber] = activeNoteObj
+		this.playalong.onKeyPressed(noteNumber)
+		this.inputListeners.forEach(
+			listener => listener.onNoteOn && listener.onNoteOn(noteNumber, velocity)
+		)
 	}
 	addInputNoteOff(noteNumber) {
-		if (!this.inputActiveNotes.hasOwnProperty(noteNumber)) {
-			console.log("NOTE NOT PLAYING")
-			return
-		}
-		this.audioPlayer.noteOffContinuous(
-			this.inputActiveNotes[noteNumber].audioNote
-		)
-		this.inputActiveNotes[noteNumber].offTime =
-			this.audioPlayer.getContextTime() * 1000
-		this.inputPlayedNotes.push(this.inputActiveNotes[noteNumber])
+		const note = this.inputActiveNotes[noteNumber]
+		if (!note) return
+		if (this.isPedalDown) this.pedaledNotes.push(note)
+		else this.endInputSound(note)
+		note.offTime = this.audioPlayer.getContextTime() * 1000
+		this.inputPlayedNotes.push(note)
+		//Older ones have left the screen
+		if (this.inputPlayedNotes.length > 500) this.inputPlayedNotes.shift()
 
 		delete this.inputActiveNotes[noteNumber]
+		this.inputListeners.forEach(
+			listener => listener.onNoteOff && listener.onNoteOff(noteNumber)
+		)
+	}
+	endInputSound(note) {
+		if (note.audioNote) this.audioPlayer.noteOffContinuous(note.audioNote)
+	}
+	setInputPedal(isDown) {
+		this.isPedalDown = isDown
+		if (!isDown) {
+			this.pedaledNotes.forEach(note => this.endInputSound(note))
+			this.pedaledNotes = []
+		}
+		this.inputListeners.forEach(
+			listener => listener.onPedal && listener.onPedal(isDown)
+		)
+	}
+	/**
+	 * Plays a single note right away, without treating it as input of the user.
+	 */
+	playSingleNote(noteNumber, delay, duration) {
+		return this.audioPlayer.playNoteAt(
+			noteNumber,
+			delay,
+			duration,
+			this.volume / 100,
+			this.inputInstrument
+		)
 	}
 }
 const thePlayer = new Player()

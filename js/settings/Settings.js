@@ -45,6 +45,8 @@ export const setSetting = (settingId, value) => {
 	}
 	saveCurrentSettings()
 }
+export const getSettingDefinition = settingId =>
+	globalSettings.settingsById[settingId]
 export const getSettingsDiv = () => {
 	return globalSettings.settingsUi.getSettingsDiv(globalSettings.settings)
 }
@@ -55,9 +57,20 @@ export const setSettingCallback = (settingId, callback) => {
 	}
 	settingCallbacks[settingId].push(callback)
 }
+const actions = {}
+/**
+ * Registers what happens when the button of a setting with the type "action" is clicked.
+ */
+export const setSettingAction = (settingId, callback) => {
+	actions[settingId] = callback
+}
+export const runSettingAction = settingId => {
+	if (actions[settingId]) actions[settingId]()
+}
 export const getSettingObject = () => {
 	let obj = {}
 	for (let key in globalSettings.settingsById) {
+		if (globalSettings.settingsById[key].type == "action") continue
 		obj[key] = globalSettings.settingsById[key].value
 	}
 	return obj
@@ -72,6 +85,11 @@ export const resetSettingsToDefault = () => {
 			})
 		)
 	)
+
+	Object.keys(settingCallbacks).forEach(settingId =>
+		settingCallbacks[settingId].forEach(callback => callback())
+	)
+	saveCurrentSettings()
 
 	let parent = globalSettings.settingsUi.getSettingsDiv(globalSettings.settings)
 		.parentElement

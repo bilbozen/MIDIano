@@ -4,8 +4,12 @@ import { getSetting, setSettingCallback } from "../settings/Settings.js"
 const MAX_NOTE_NUMBER = 87
 const MIN_NOTE_NUMBER = 0
 
-const MIN_WIDTH = 1040
-const MIN_HEIGHT = 560
+//Below this width all 88 keys are too narrow to read
+const SMALL_SCREEN_WIDTH = 800
+
+const MIN_PLAYABLE_KEY_WIDTH = 36
+const NUMBER_OF_WHITE_KEYS = 52
+const MIDDLE_C = 39
 
 /**
  * Class to handle all the calculation of dimensions of the Notes & Keys on Screen-
@@ -18,6 +22,7 @@ export class RenderDimensions {
 		this.minNoteNumber = MIN_NOTE_NUMBER
 		this.maxNoteNumber = MAX_NOTE_NUMBER
 		this.menuHeight = 200
+		this.sheetHeight = 0
 		setSettingCallback("blackKeyHeight", this.resize.bind(this))
 		setSettingCallback("whiteKeyHeight", this.resize.bind(this))
 		this.resize()
@@ -26,7 +31,7 @@ export class RenderDimensions {
 	 * Recompute all dimensions dependent on Screen Size
 	 */
 	resize() {
-		this.windowWidth = Math.max(MIN_WIDTH, Math.floor(window.innerWidth))
+		this.windowWidth = Math.floor(window.innerWidth)
 		this.windowHeight = Math.floor(window.innerHeight)
 
 		this.keyDimensions = {}
@@ -49,8 +54,8 @@ export class RenderDimensions {
 		// )
 
 		this.whiteKeyHeight = Math.min(
-			Math.floor(this.windowHeight * 0.2),
-			this.whiteKeyWidth * 4.5
+			Math.floor(this.windowHeight * 0.25),
+			Math.max(this.whiteKeyWidth * 4.5, 90)
 		)
 		this.blackKeyWidth = Math.floor(this.whiteKeyWidth * 0.5829787234)
 		this.blackKeyHeight =
@@ -90,10 +95,17 @@ export class RenderDimensions {
 			this.whiteKeyHeight -
 			Math.ceil(
 				pianoSettingsRatio *
-					(this.windowHeight - this.whiteKeyHeight - this.menuHeight - 24)
+					(this.windowHeight - this.whiteKeyHeight - this.getTopHeight())
 			)
 
 		return y
+	}
+
+	/**
+	 * Height covered by the menu, the progress bar and the sheet music
+	 */
+	getTopHeight() {
+		return this.menuHeight + 24 + this.sheetHeight
 	}
 
 	/**
@@ -278,8 +290,27 @@ export class RenderDimensions {
 	}
 
 	//ZOOM
+	isSmallScreen() {
+		return this.windowWidth < SMALL_SCREEN_WIDTH
+	}
 	showAll() {
 		this.setZoom(MIN_NOTE_NUMBER, MAX_NOTE_NUMBER)
+	}
+	/**
+	 * Shows only as many keys as can be hit with a finger, starting with a C.
+	 */
+	showPlayableKeys() {
+		const whiteKeys = Math.floor(window.innerWidth / MIN_PLAYABLE_KEY_WIDTH)
+		if (whiteKeys >= NUMBER_OF_WHITE_KEYS) {
+			this.showAll()
+			return
+		}
+		const min = MIDDLE_C - 12 * Math.floor(whiteKeys / 14)
+		const max =
+			min +
+			12 * Math.floor((whiteKeys - 1) / 7) +
+			[0, 2, 4, 5, 7, 9, 11][(whiteKeys - 1) % 7]
+		this.setZoom(min, Math.min(max, MAX_NOTE_NUMBER))
 	}
 	fitSong(range) {
 		range.min = Math.max(range.min, MIN_NOTE_NUMBER)

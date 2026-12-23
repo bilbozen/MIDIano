@@ -1,12 +1,17 @@
 [
     {
+        "name": "Mozart - Turkish March",
+        "fileName": "mz_331_3.mid",
+        "url": "./mz_331_3.mid"
+    },
+    {
         "name": "Liszt - La Campanella",
         "fileName": "liz_et3.mid",
-        "url":"https://bewelge.github.io/piano-midi.de-Files/midi/liz_et3.mid?raw=true"
-    }, 
+        "url": "https://bewelge.github.io/piano-midi.de-Files/midi/liz_et3.mid?raw=true"
+    },
     {
-        "name" : "Bach - Prelude and Fugue BWV 846",
-        "fileName":"bach_846.mid",
-        "url":"https://bewelge.github.io/piano-midi.de-Files/midi/bach_846.mid?raw=true"
+        "name": "Bach - Prelude and Fugue BWV 846",
+        "fileName": "bach_846.mid",
+        "url": "https://bewelge.github.io/piano-midi.de-Files/midi/bach_846.mid?raw=true"
     }
 ]

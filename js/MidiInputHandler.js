@@ -1,21 +1,77 @@
+import { getSetting } from "./settings/Settings.js"
+
+const SAVE_PATH_DEVICES = "Midiano/MidiDevices"
+const ALL_SOUND_OFF = 120
+const SUSTAIN_PEDAL = 64
+
 class MidiInputHandler {
 	constructor() {
-		// patch up prefixes
-		window.AudioContext = window.AudioContext || window.webkitAudioContext
-
-		this.noMidiMessage =
-			"You will only be able to play Midi-Files. To play along, you need to use a browser with Midi-support, connect a Midi-Device to your computer and reload the page."
-		this.init()
+		this.activeInputs = {}
+		this.activeOutput = null
+		this.deviceChangeCallbacks = []
+		this.rawNoteCallback = null
 	}
-	init() {
-		if (navigator.requestMIDIAccess)
-			navigator
-				.requestMIDIAccess()
-				.then(this.onMIDIInit.bind(this), this.onMIDIReject.bind(this))
-		else
-			alert(
-				"No MIDI support present in your browser.  Check https://developer.mozilla.org/en-US/docs/Web/API/MIDIAccess#Browser_compatibility to see which Browsers support this feature."
-			)
+	isSupported() {
+		return !!navigator.requestMIDIAccess
+	}
+	/**
+	 * Asks for access to MIDI devices. Is called when the user opens the MIDI setup, so that nobody is asked
+	 * for a permission they don't need.
+	 */
+	async requestAccess() {
+		if (!this.isSupported()) return false
+		if (this.midiAccess) return true
+		try {
+			this.midiAccess = await navigator.requestMIDIAccess()
+		} catch (error) {
+			return false
+		}
+		this.midiAccess.onstatechange = () => {
+			this.connectSavedDevices()
+			this.deviceChangeCallbacks.forEach(callback => callback())
+		}
+		this.connectSavedDevices()
+		return true
+	}
+	/**
+	 * Reconnects devices of an earlier visit.
+	 */
+	async restoreDevices() {
+		if (this.getSavedDevices()) await this.requestAccess()
+	}
+	getSavedDevices() {
+		try {
+			return JSON.parse(window.localStorage.getItem(SAVE_PATH_DEVICES))
+		} catch (error) {
+			return null
+		}
+	}
+	saveDevices() {
+		window.localStorage.setItem(
+			SAVE_PATH_DEVICES,
+			JSON.stringify({
+				inputs: Object.keys(this.activeInputs),
+				output: this.activeOutput ? this.activeOutput.id : null
+			})
+		)
+	}
+	connectSavedDevices() {
+		const saved = this.getSavedDevices()
+		if (!saved) return
+		this.getAvailableInputDevices()
+			.filter(device => saved.inputs.includes(device.id))
+			.forEach(device => this.connectInput(device))
+		this.activeOutput =
+			this.getAvailableOutputDevices().find(
+				device => device.id == saved.output
+			) || null
+	}
+	addDeviceChangeCallback(callback) {
+		this.deviceChangeCallbacks.push(callback)
+	}
+	connectInput(device) {
+		this.activeInputs[device.id] = device
+		device.onmidimessage = this.MIDIMessageEventHandler.bind(this)
 	}
 	getAvailableInputDevices() {
 		try {
@@ -34,79 +90,103 @@ class MidiInputHandler {
 	setNoteOnCallback(callback) {
 		this.noteOnCallback = callback
 	}
+	setNoteOffCallback(callback) {
+		this.noteOffCallback = callback
+	}
+	setPedalCallback(callback) {
+		this.pedalCallback = callback
+	}
+	/**
+	 * The callback gets every pressed key before anything else. Used to pick keys in the settings.
+	 */
+	setRawNoteCallback(callback) {
+		this.rawNoteCallback = callback
+	}
+	setKeyBindingCallback(callback) {
+		this.keyBindingCallback = callback
+	}
 	addInput(device) {
-		device.onmidimessage = this.MIDIMessageEventHandler.bind(this)
+		this.connectInput(device)
+		this.saveDevices()
 	}
 	clearInput(device) {
 		device.onmidimessage = null
+		delete this.activeInputs[device.id]
+		this.saveDevices()
 	}
 	addOutput(device) {
 		this.activeOutput = device
+		this.saveDevices()
 	}
 	clearOutput(device) {
 		if (this.activeOutput == device) {
+			this.stopAllNotes()
 			this.activeOutput = null
+			this.saveDevices()
 		}
 	}
-	clearInputs() {
-		Array.from(this.midiAccess.inputs.values()).forEach(
-			device => (device.onmidimessage = null)
-		)
-	}
 	isDeviceActive(device) {
-		return device.onmidimessage != null
+		return this.activeInputs.hasOwnProperty(device.id)
 	}
 	isOutputDeviceActive(device) {
 		return this.activeOutput == device
 	}
-	onMIDIInit(midi) {
-		this.midiAccess = midi
+	isInputActive() {
+		return Object.keys(this.activeInputs).length > 0
 	}
-	setNoteOffCallback(callback) {
-		this.noteOffCallback = callback
-	}
-	onMIDIReject(err) {
-		alert("The MIDI system failed to start. " + this.noMidiMessage)
+	isOutputActive() {
+		return !!this.activeOutput
 	}
 
 	MIDIMessageEventHandler(event) {
+		const [status, data1, data2] = event.data
 		// Mask off the lower nibble (MIDI channel, which we don't care about)
-		switch (event.data[0] & 0xf0) {
-			case 0x90:
-				if (event.data[2] != 0) {
-					// if velocity != 0 => note-on
-					this.noteOnCallback(parseInt(event.data[1]) - 21)
-					return
-				}
-			case 0x80:
-				this.noteOffCallback(parseInt(event.data[1]) - 21)
+		const type = status & 0xf0
+		if (type == 0x90 && data2 > 0) {
+			if (this.rawNoteCallback) {
+				this.rawNoteCallback(data1 - 21)
 				return
-		}
-	}
-	getActiveMidiOutput() {
-		return this.activeOutput
-	}
-	isOutputActive() {
-		return this.activeOutput ? true : false
-	}
-	isInputActive() {
-		let devices = this.getAvailableInputDevices()
-		for (let i = 0; i < devices.length; i++) {
-			if (this.isDeviceActive(devices[i])) {
-				return true
 			}
+			this.keyBindingCallback(data1)
+			this.noteOnCallback(this.getNoteNumber(data1), data2)
+		} else if (type == 0x80 || type == 0x90) {
+			this.noteOffCallback(this.getNoteNumber(data1))
+		} else if (type == 0xb0 && data1 == SUSTAIN_PEDAL) {
+			this.pedalCallback(data2 >= 64)
 		}
-		return false
+	}
+	getNoteNumber(midiNote) {
+		return midiNote - 21 + parseInt(getSetting("midiInputTranspose"))
 	}
 	playNote(noteNumber, velocity, noteOffVelocity, delayOn, delayOff) {
-		let noteOnEvent = [0x90, noteNumber, velocity]
-		let noteOffEvent = [0x80, noteNumber, noteOffVelocity]
-		this.activeOutput.send(noteOnEvent, window.performance.now() + delayOn)
-		this.activeOutput.send(noteOffEvent, window.performance.now() + delayOff)
+		const now = window.performance.now()
+		this.activeOutput.send([0x90, noteNumber, velocity], now + delayOn)
+		this.activeOutput.send(
+			[0x80, noteNumber, noteOffVelocity || 0],
+			now + delayOff
+		)
 	}
-	midiOutNoteOff() {}
+	/**
+	 * Lights up a key on keyboards that support it by playing it almost silently.
+	 */
+	setKeyLight(noteNumber, isOn) {
+		if (!this.activeOutput) return
+		const channel = parseInt(getSetting("midiLightChannel")) - 1
+		this.activeOutput.send([
+			(isOn ? 0x90 : 0x80) | channel,
+			noteNumber + 21,
+			isOn ? 1 : 0
+		])
+	}
+	stopAllNotes() {
+		if (!this.activeOutput) return
+		if (this.activeOutput.clear) this.activeOutput.clear()
+		this.activeOutput.send([0xb0, ALL_SOUND_OFF, 0])
+	}
 	noteOnCallback() {}
 	noteOffCallback() {}
+	pedalCallback() {}
+	keyBindingCallback() {}
 }
 const theMidiHandler = new MidiInputHandler()
 export const getMidiHandler = () => {

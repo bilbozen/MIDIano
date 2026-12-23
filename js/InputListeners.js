@@ -1,228 +1,187 @@
+import {
+	getHotkeyForKey,
+	getHotkeyForMidiNote,
+	getNoteBindings,
+	normalizeKey
+} from "./input/KeyBindings.js"
+import { runHotkey } from "./input/Hotkeys.js"
+import { getMidiHandler } from "./MidiInputHandler.js"
 import { getPlayer } from "./player/Player.js"
 import { getSetting } from "./settings/Settings.js"
 
 export class InputListeners {
 	constructor(ui, render) {
 		this.grabSpeed = []
-		this.delay = false
+		this.pressedKeys = {}
+		this.ui = ui
+		this.render = render
 
-		this.addMouseAndTouchListeners(render, ui)
+		this.addCanvasListeners()
+		this.addProgressBarListeners()
+		this.addKeyboardListeners()
 
-		document.body.addEventListener("wheel", this.onWheel())
-
-		this.addProgressBarMouseListeners(render)
-
-		window.addEventListener("keydown", this.onKeyDown(ui))
-
-		ui.setOnMenuHeightChange(val => render.onMenuHeightChanged(val))
-
-		ui.fireInitialListeners()
+		getMidiHandler().setKeyBindingCallback(midiNote => {
+			const hotkey = getHotkeyForMidiNote(midiNote)
+			if (hotkey) runHotkey(hotkey, this.ui)
+		})
 
 		let player = getPlayer()
 		render.setPianoInputListeners(
-			player.addInputNoteOn.bind(player),
-			player.addInputNoteOff.bind(player)
+			noteNumber => {
+				player.prepareInput()
+				player.addInputNoteOn(noteNumber)
+			},
+			noteNumber => player.addInputNoteOff(noteNumber)
 		)
 	}
 
-	addMouseAndTouchListeners(render, ui) {
-		window.addEventListener("mouseup", ev => this.onMouseUp(ev, render))
-		document.body.addEventListener(
-			"mousedown",
-			ev => this.onMouseDown(ev, render),
-			{ passive: false }
+	/********* SCROLLING THROUGH THE SONG *********/
+
+	addCanvasListeners() {
+		const body = document.body
+		body.addEventListener("wheel", ev => this.onWheel(ev), { passive: true })
+		body.addEventListener("pointerdown", ev => this.onPointerDown(ev))
+		window.addEventListener("pointermove", ev => this.onPointerMove(ev))
+		;["pointerup", "pointercancel"].forEach(type =>
+			window.addEventListener(type, ev => this.onPointerUp(ev))
 		)
-		document.body.addEventListener(
-			"mousemove",
-			ev => this.onMouseMove(ev, render, ui),
-			{ passive: false }
-		)
-		window.addEventListener("touchend", ev => this.onMouseUp(ev, render), {
-			passive: false
-		})
-		document.body.addEventListener(
-			"touchstart",
-			ev => this.onMouseDown(ev, render),
-			{ passive: false }
-		)
-		document.body.addEventListener(
+		//The page itself should never scroll or zoom while the song is moved
+		body.addEventListener(
 			"touchmove",
-			ev => this.onMouseMove(ev, render, ui),
+			ev => {
+				if (ev.target == body) ev.preventDefault()
+			},
 			{ passive: false }
 		)
 	}
-
-	addProgressBarMouseListeners(render) {
-		render
-			.getProgressBarCanvas()
-			.addEventListener("mousemove", this.onMouseMoveProgressCanvas(render))
-		render
-			.getProgressBarCanvas()
-			.addEventListener("mousedown", this.onMouseDownProgressCanvas(render))
+	canScroll() {
+		return getPlayer().song && getPlayer().mode == "song"
 	}
+	onWheel(event) {
+		if (event.target != document.body || !this.canScroll()) return
+		if (event.deltaY == 0) return
 
-	onWheel() {
-		return event => {
-			if (event.target != document.body) {
-				return
-			}
-			if (this.delay) {
-				return
-			}
-			this.delay = true
-
-			let alreadyScrolling = getPlayer().scrolling != 0
-
-			//Because Firefox does not set .wheelDelta
-			let wheelDelta = event.wheelDelta ? event.wheelDelta : -1 * event.deltaY
-
-			let evDel =
-				((wheelDelta + 1) / (Math.abs(wheelDelta) + 1)) *
-				Math.min(500, Math.abs(wheelDelta))
-
-			var wheel = (evDel / Math.abs(evDel)) * 500
-
-			getPlayer().scrolling -= 0.001 * wheel
-			if (!alreadyScrolling) {
-				getPlayer().handleScroll()
-			}
-			this.delay = false
+		let alreadyScrolling = getPlayer().scrolling != 0
+		getPlayer().scrolling += 0.5 * Math.sign(event.deltaY)
+		if (!alreadyScrolling) {
+			getPlayer().handleScroll()
 		}
 	}
-
-	onKeyDown(ui) {
-		return e => {
-			if (!getPlayer().isFreeplay) {
-				if (e.code == "Space") {
-					e.preventDefault()
-					if (!getPlayer().paused) {
-						ui.clickPause(e)
-					} else {
-						ui.clickPlay(e)
-					}
-				} else if (e.code == "ArrowUp") {
-					getPlayer().increaseSpeed(0.05)
-					ui.getSpeedDisplayField().value =
-						Math.floor(getPlayer().playbackSpeed * 100) + "%"
-				} else if (e.code == "ArrowDown") {
-					getPlayer().increaseSpeed(-0.05)
-					ui.getSpeedDisplayField().value =
-						Math.floor(getPlayer().playbackSpeed * 100) + "%"
-				} else if (e.code == "ArrowLeft") {
-					getPlayer().setTime(getPlayer().getTime() - 5)
-				} else if (e.code == "ArrowRight") {
-					getPlayer().setTime(getPlayer().getTime() + 5)
-				}
-			}
-		}
-	}
-
-	onMouseDownProgressCanvas(render) {
-		return ev => {
-			ev.preventDefault()
-			if (ev.target == render.getProgressBarCanvas()) {
-				this.grabbedProgressBar = true
-				getPlayer().wasPaused = getPlayer().paused
-				getPlayer().pause()
-				let newTime =
-					(ev.clientX / render.renderDimensions.windowWidth) *
-					(getPlayer().song.getEnd() / 1000)
-
-				getPlayer().setTime(newTime)
-			}
-		}
-	}
-
-	onMouseMoveProgressCanvas(render) {
-		return ev => {
-			if (this.grabbedProgressBar && getPlayer().song) {
-				let newTime =
-					(ev.clientX / render.renderDimensions.windowWidth) *
-					(getPlayer().song.getEnd() / 1000)
-				getPlayer().setTime(newTime)
-			}
-		}
-	}
-
-	onMouseMove(ev, render, ui) {
-		let pos = this.getXYFromMouseEvent(ev)
-		if (this.grabbedProgressBar && getPlayer().song) {
-			let newTime =
-				(ev.clientX / render.renderDimensions.windowWidth) *
-				(getPlayer().song.getEnd() / 1000)
-			getPlayer().setTime(newTime)
+	onPointerDown(ev) {
+		if (
+			ev.target != document.body ||
+			this.grabPointer !== undefined ||
+			!this.canScroll() ||
+			!this.render.isOnMainCanvas({ x: ev.clientX, y: ev.clientY })
+		) {
 			return
 		}
-
-		if (this.grabbedMainCanvas && getPlayer().song) {
-			if (this.lastYGrabbed) {
-				let alreadyScrolling = getPlayer().scrolling != 0
-				let yChange =
-					(getSetting("reverseNoteDirection") ? -1 : 1) *
-					(this.lastYGrabbed - pos.y)
-				if (!alreadyScrolling) {
-					getPlayer().setTime(
-						getPlayer().getTime() - render.getTimeFromHeight(yChange)
-					)
-					this.grabSpeed.push(yChange)
-					if (this.grabSpeed.length > 3) {
-						this.grabSpeed.splice(0, 1)
-					}
-				}
-			}
-			this.lastYGrabbed = pos.y
-		}
-
-		render.setMouseCoords(ev.clientX, ev.clientY)
-
-		ui.mouseMoved()
+		this.grabPointer = ev.pointerId
+		this.lastY = ev.clientY
+		this.grabSpeed = []
+		this.wasPaused = getPlayer().paused
+		getPlayer().scrolling = 0
 	}
-
-	onMouseDown(ev, render) {
-		let pos = this.getXYFromMouseEvent(ev)
-		if (
-			ev.target == document.body &&
-			render.isOnMainCanvas(pos) &&
-			!this.grabbedProgressBar
-		) {
-			getPlayer().wasPaused = getPlayer().paused
-			ev.preventDefault()
-			this.grabbedMainCanvas = true
-			getPlayer().pause()
-		}
+	onPointerMove(ev) {
+		this.render.setMouseCoords(ev.clientX, ev.clientY)
+		if (ev.pointerId !== this.grabPointer) return
+		const yChange =
+			(getSetting("reverseNoteDirection") ? -1 : 1) * (this.lastY - ev.clientY)
+		if (yChange == 0) return
+		getPlayer().pause()
+		getPlayer().setTime(
+			getPlayer().getTime() - this.render.getTimeFromHeight(yChange)
+		)
+		this.grabSpeed.push(yChange)
+		if (this.grabSpeed.length > 3) this.grabSpeed.shift()
+		this.lastY = ev.clientY
 	}
-
-	onMouseUp(ev, render) {
-		let pos = this.getXYFromMouseEvent(ev)
-		if (ev.target == document.body && render.isOnMainCanvas(pos)) {
-			ev.preventDefault()
-		}
+	onPointerUp(ev) {
+		if (ev.pointerId !== this.grabPointer) return
+		this.grabPointer = undefined
 		if (this.grabSpeed.length) {
 			getPlayer().scrolling = this.grabSpeed[this.grabSpeed.length - 1] / 50
 			getPlayer().handleScroll()
-			this.grabSpeed = []
 		}
-		if (this.grabbedProgressBar || this.grabbedMainCanvas) {
-			if (!getPlayer().wasPaused) {
-				getPlayer().resume()
-			}
-		}
-		this.grabbedProgressBar = false
-		this.grabbedMainCanvas = false
-		this.lastYGrabbed = false
+		if (!this.wasPaused) getPlayer().resume()
 	}
 
-	getXYFromMouseEvent(ev) {
-		if (ev.clientX == undefined) {
-			if (ev.touches.length) {
-				return {
-					x: ev.touches[ev.touches.length - 1].clientX,
-					y: ev.touches[ev.touches.length - 1].clientY
-				}
-			} else {
-				return { x: -1, y: -1 }
-			}
+	addProgressBarListeners() {
+		const canvas = this.render.getProgressBarCanvas()
+		canvas.style.touchAction = "none"
+		let isGrabbed = false
+		let wasPaused = true
+		const seek = ev =>
+			getPlayer().seek(
+				(ev.clientX / this.render.renderDimensions.windowWidth) *
+					(getPlayer().song.getEnd() / 1000)
+			)
+		canvas.addEventListener("pointerdown", ev => {
+			if (!this.canScroll()) return
+			canvas.setPointerCapture(ev.pointerId)
+			isGrabbed = true
+			wasPaused = getPlayer().paused
+			getPlayer().pause()
+			seek(ev)
+		})
+		canvas.addEventListener("pointermove", ev => {
+			if (isGrabbed) seek(ev)
+		})
+		;["pointerup", "pointercancel"].forEach(type =>
+			canvas.addEventListener(type, () => {
+				if (isGrabbed && !wasPaused) getPlayer().resume()
+				isGrabbed = false
+			})
+		)
+	}
+
+	/********* KEYBOARD *********/
+
+	addKeyboardListeners() {
+		window.addEventListener("keydown", ev => this.onKeyDown(ev))
+		window.addEventListener("keyup", ev => this.onKeyUp(ev))
+		window.addEventListener("blur", () => this.releaseAllKeys())
+	}
+	onKeyDown(ev) {
+		if (
+			ev.ctrlKey ||
+			ev.metaKey ||
+			ev.altKey ||
+			isTextField(ev.target) ||
+			this.ui.isScreenOpen()
+		) {
+			return
 		}
-		return { x: ev.clientX, y: ev.clientY }
+		const key = normalizeKey(ev.key)
+		const noteNumber = getNoteBindings()[key]
+		const hotkey = getHotkeyForKey(key)
+		if (noteNumber !== undefined || hotkey) ev.preventDefault()
+
+		if (noteNumber !== undefined && !ev.repeat) {
+			//Remembers the code, because the character can change while the key is held
+			this.pressedKeys[ev.code] = noteNumber
+			getPlayer().prepareInput()
+			getPlayer().addInputNoteOn(noteNumber)
+		}
+		if (hotkey && (!ev.repeat || hotkey.startsWith("speed"))) {
+			runHotkey(hotkey, this.ui)
+		}
+	}
+	onKeyUp(ev) {
+		if (!this.pressedKeys.hasOwnProperty(ev.code)) return
+		getPlayer().addInputNoteOff(this.pressedKeys[ev.code])
+		delete this.pressedKeys[ev.code]
+	}
+	releaseAllKeys() {
+		Object.values(this.pressedKeys).forEach(noteNumber =>
+			getPlayer().addInputNoteOff(noteNumber)
+		)
+		this.pressedKeys = {}
 	}
 }
+
+const isTextField = element =>
+	element.tagName == "SELECT" ||
+	element.tagName == "TEXTAREA" ||
+	(element.tagName == "INPUT" &&
+		["text", "number", "search"].includes(element.type))
