@@ -1,4 +1,5 @@
 import { runHotkey } from "../input/Hotkeys.js"
+import { addBindingChangeCallback } from "../input/KeyBindings.js"
 import { FreeMode } from "../modes/FreeMode.js"
 import { PitchPractice } from "../modes/PitchPractice.js"
 import { ScoredMode } from "../modes/ScoredMode.js"
@@ -27,6 +28,7 @@ import { FingerDialog } from "./FingerDialog.js"
 import { KeyBindingScreen } from "./KeyBindingScreen.js"
 import { importFiles, LibraryScreen, openSong } from "./LibraryScreen.js"
 import { createLoopPanel } from "./LoopPanel.js"
+import { PracticeControls } from "./PracticeControls.js"
 import { createMainMenu } from "./MainMenu.js"
 import { MidiSetupScreen } from "./MidiSetupScreen.js"
 import { Notification } from "./Notification.js"
@@ -70,7 +72,10 @@ export class UI {
 			this.onNewSong(song, isTransposed)
 		)
 		getPlayer().addStateCallback(() => this.updateToolbar())
-		setSettingCallback("enableMetronome", () => this.updateToolbar())
+		;["enableMetronome", "metronomeVolume"].forEach(id =>
+			setSettingCallback(id, () => this.updateToolbar())
+		)
+		addBindingChangeCallback(() => this.updateToolbar())
 		window.addEventListener("resize", () => this.updateLayout())
 		this.updateToolbar()
 		this.updateLayout()
@@ -214,9 +219,8 @@ export class UI {
 		add("restart", "step-backward", "Jump to beginning", hotkey("restart"), "songOnly")
 		this.playButton = add("play", "play", "Play", hotkey("togglePlay"), "songOnly")
 		this.navBar.appendChild(this.createSpeedControl())
-		this.loopButton = add("loopButton", "repeat", "Loop", () => this.togglePanel("loop"), "songOnly")
-		this.metronomeButton = add("metronomeButton", "time", "Metronome", hotkey("metronome"), "wideOnly")
-		this.metronomeButton.classList.add("songOnly")
+		this.practiceControls = new PracticeControls(this)
+		this.navBar.appendChild(this.practiceControls.element)
 		this.sheetButton = add("sheetButton", "list-alt", "Sheet music", hotkey("sheet"), "songOnly")
 		this.songButton = add("tracks", "align-justify", "Song and tracks", () => this.togglePanel("song"), "songOnly")
 		this.muteButton = add("mute", "volume-up", "Mute", hotkey("mute"), "wideOnly")
@@ -260,20 +264,16 @@ export class UI {
 			this.muteButton,
 			player.muted || player.volume == 0 ? "volume-off" : "volume-up"
 		)
-		this.loopButton.classList.toggle(
-			"selected",
-			!!(player.loop && player.loop.enabled)
-		)
 		this.sheetButton.classList.toggle("selected", this.sheet.mode != SHEET_OFF)
-		this.metronomeButton.classList.toggle(
-			"selected",
-			getSetting("enableMetronome")
-		)
+		this.practiceControls.update()
 		const loopPanel = this.panels.loop.firstChild
 		if (loopPanel && loopPanel.update) loopPanel.update()
+		//Some buttons only exist in Song Mode, without them the toolbar can be lower
+		if (this.navBar.clientHeight != this.toolbarHeight) this.updateLayout()
 	}
 	updateLayout() {
 		const height = this.navBar.clientHeight
+		this.toolbarHeight = height
 		document.documentElement.style.setProperty("--toolbarHeight", height + "px")
 		this.render.onMenuHeightChanged(height)
 	}

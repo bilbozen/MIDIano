@@ -84,6 +84,7 @@
 	"./js/ui/LibraryScreen.js",
 	"./js/ui/Loader.js",
 	"./js/ui/LoopPanel.js",
+	"./js/ui/PracticeControls.js",
 	"./js/ui/MainMenu.js",
 	"./js/ui/MidiSetupScreen.js",
 	"./js/ui/Notification.js",

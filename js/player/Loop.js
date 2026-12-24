@@ -7,6 +7,8 @@ export class Loop {
 	constructor(song, saved = {}) {
 		this.song = song
 		this.enabled = !!saved.enabled
+		//Whether the user chose the measures, or they are only the default
+		this.isChosen = !!saved.isChosen
 		this.start = 0
 		this.end = 0
 		this.setRange(
@@ -21,6 +23,12 @@ export class Loop {
 		const last = this.getLast()
 		this.start = Math.max(0, Math.min(last, Math.round(start) || 0))
 		this.end = Math.max(this.start, Math.min(last, Math.round(end) || 0))
+	}
+	/**
+	 * Lets the loop start at the given measure and keeps its length if possible.
+	 */
+	moveTo(measure) {
+		this.setRange(measure, measure + this.end - this.start)
 	}
 	/**
 	 * Moves the loop without changing its length.
@@ -55,6 +63,11 @@ export class Loop {
 		)
 	}
 	toJSON() {
-		return { enabled: this.enabled, start: this.start, end: this.end }
+		return {
+			enabled: this.enabled,
+			isChosen: this.isChosen,
+			start: this.start,
+			end: this.end
+		}
 	}
 }

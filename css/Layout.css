@@ -70,6 +70,64 @@ input:focus-visible {
 	text-align: center;
 	font-size: 16px;
 }
+.practiceControls,
+.loopControl,
+.loopRange,
+.measureField,
+.metronomeControl {
+	display: flex;
+	align-items: center;
+}
+.practiceControls {
+	gap: 12px;
+	margin: 0 8px;
+}
+.loopControl,
+.metronomeControl,
+.loopRange {
+	gap: 4px;
+}
+.loopRange.inactive {
+	opacity: 0.55;
+}
+.toolbar .measureField .btn,
+.toolbar #loopOptions {
+	min-width: 26px;
+	padding-left: 4px;
+	padding-right: 4px;
+}
+.toolbar #loopHere {
+	min-width: 0;
+	padding: 0 8px;
+	font-size: 14px;
+}
+.measureField input {
+	width: 40px;
+	height: 44px;
+	margin: 0;
+	text-align: center;
+	font-size: 16px;
+}
+.toggleLabel {
+	margin-left: 6px;
+	font-size: 14px;
+}
+.metronomeControl input {
+	width: 70px;
+	margin: 0;
+}
+/* The practice controls get their own row */
+@media (max-width: 1240px) and (min-height: 451px) {
+	.toolbar {
+		flex-wrap: wrap;
+	}
+	.practiceControls {
+		order: 1;
+		flex: 1 0 100%;
+		justify-content: center;
+		margin: 0;
+	}
+}
 #settingsButton {
 	margin-left: auto;
 }
@@ -96,7 +154,38 @@ body:not([data-mode="song"]) .songOnly {
 		display: none !important;
 	}
 }
+@media (max-width: 480px) {
+	.practiceControls {
+		gap: 4px;
+	}
+	.loopControl,
+	.loopRange {
+		gap: 1px;
+	}
+	.toggleLabel,
+	.metronomeControl input {
+		display: none;
+	}
+	.measureField input {
+		width: 34px;
+	}
+}
 @media (max-height: 450px) {
+	.practiceControls {
+		gap: 4px;
+		margin: 0;
+	}
+	.measureField input {
+		height: 38px;
+	}
+	.songName,
+	.toggleLabel,
+	.metronomeControl input,
+	.loopRange.inactive,
+	#loopHere,
+	#mute {
+		display: none !important;
+	}
 	.toolbar .btn,
 	.speedControl input {
 		height: 38px;

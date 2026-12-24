@@ -235,8 +235,27 @@ class Player {
 	changeLoop(change) {
 		if (!this.loop) return
 		change(this.loop)
+		this.loop.isChosen = true
 		this.saveSongSettings()
 		this.notifyStateChange()
+	}
+	getCurrentMeasure() {
+		return this.song.getMeasureIndexAt(Math.max(0, this.getTime()))
+	}
+	/**
+	 * The first loop of a song starts where the song is, later the chosen measures are kept.
+	 */
+	toggleLoop() {
+		this.changeLoop(loop => {
+			loop.enabled = !loop.enabled
+			if (loop.enabled && !loop.isChosen) loop.moveTo(this.getCurrentMeasure())
+		})
+	}
+	loopCurrentMeasure() {
+		this.changeLoop(loop => {
+			loop.moveTo(this.getCurrentMeasure())
+			loop.enabled = true
+		})
 	}
 	saveSongSettings() {
 		if (!this.song || !this.song.id) return

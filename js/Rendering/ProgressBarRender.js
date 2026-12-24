@@ -23,6 +23,17 @@ export class ProgressBarRender {
 	clear() {
 		this.ctx.clearRect(0, 0, this.renderDimensions.windowWidth, 20)
 	}
+	/**
+	 * @param {Number} end of the song in milliseconds
+	 * @param {Loop} loop
+	 */
+	getLoopPosition(end, loop) {
+		const width = this.renderDimensions.windowWidth
+		return {
+			startX: (loop.getStartTime() / (end / 1000)) * width,
+			endX: Math.min(width, (loop.getEndTime() / (end / 1000)) * width)
+		}
+	}
 	render(time, end, markers, loop) {
 		this.ctx.clearRect(
 			0,
@@ -38,14 +49,12 @@ export class ProgressBarRender {
 		ctx.fillRect(0, 0, this.renderDimensions.windowWidth * progressPercent, 20)
 
 		if (loop && loop.enabled) {
-			const width = this.renderDimensions.windowWidth
-			const startX = (loop.getStartTime() / (end / 1000)) * width
-			const endX = Math.min(width, (loop.getEndTime() / (end / 1000)) * width)
+			const { startX, endX } = this.getLoopPosition(end, loop)
 			ctx.fillStyle = "rgba(255,160,0,0.45)"
 			ctx.fillRect(startX, 0, endX - startX, 20)
 			ctx.fillStyle = "rgba(255,160,0,1)"
-			ctx.fillRect(startX, 0, 3, 20)
-			ctx.fillRect(endX - 3, 0, 3, 20)
+			ctx.fillRect(startX, 0, 5, 20)
+			ctx.fillRect(endX - 5, 0, 5, 20)
 		}
 
 		let isShowingAMarker = false

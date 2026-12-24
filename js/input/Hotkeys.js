@@ -30,7 +30,7 @@ const songActions = {
 	playalong2: ui => togglePlayalong(1, ui),
 	transposeUp: () => getPlayer().setTranspose(getPlayer().song.transpose + 1),
 	transposeDown: () => getPlayer().setTranspose(getPlayer().song.transpose - 1),
-	loopToggle: () => changeLoop(loop => (loop.enabled = !loop.enabled)),
+	loopToggle: () => getPlayer().toggleLoop(),
 	loopForward: () => changeLoop(loop => loop.move(1)),
 	loopBack: () => changeLoop(loop => loop.move(-1)),
 	loopExpandStart: () =>

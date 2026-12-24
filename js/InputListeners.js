@@ -111,6 +111,23 @@ export class InputListeners {
 		canvas.style.touchAction = "none"
 		let isGrabbed = false
 		let wasPaused = true
+		//The ends of the loop can be dragged, "start" or "end" while that happens
+		let draggedEnd = null
+		const getMeasure = ev => {
+			const { song } = getPlayer()
+			const ratio = ev.clientX / this.render.renderDimensions.windowWidth
+			return song.getMeasureIndexAt(
+				Math.max(0, Math.min(0.9999, ratio)) * (song.getEnd() / 1000)
+			)
+		}
+		const dragLoop = ev => {
+			const measure = getMeasure(ev)
+			const { loop } = getPlayer()
+			const start = draggedEnd == "start" ? Math.min(measure, loop.end) : loop.start
+			const end = draggedEnd == "end" ? Math.max(measure, loop.start) : loop.end
+			if (start == loop.start && end == loop.end) return
+			getPlayer().changeLoop(l => l.setRange(start, end))
+		}
 		const seek = ev =>
 			getPlayer().seek(
 				(ev.clientX / this.render.renderDimensions.windowWidth) *
@@ -119,20 +136,42 @@ export class InputListeners {
 		canvas.addEventListener("pointerdown", ev => {
 			if (!this.canScroll()) return
 			canvas.setPointerCapture(ev.pointerId)
+			draggedEnd = this.getLoopEndAt(ev)
+			if (draggedEnd) return
 			isGrabbed = true
 			wasPaused = getPlayer().paused
 			getPlayer().pause()
 			seek(ev)
 		})
 		canvas.addEventListener("pointermove", ev => {
-			if (isGrabbed) seek(ev)
+			if (draggedEnd) dragLoop(ev)
+			else if (isGrabbed) seek(ev)
+			else canvas.style.cursor = this.getLoopEndAt(ev) ? "ew-resize" : ""
 		})
 		;["pointerup", "pointercancel"].forEach(type =>
 			canvas.addEventListener(type, () => {
 				if (isGrabbed && !wasPaused) getPlayer().resume()
 				isGrabbed = false
+				draggedEnd = null
 			})
 		)
+	}
+	/**
+	 * @returns {String} "start" or "end" if the pointer is on one of the ends of the loop in the progress bar
+	 */
+	getLoopEndAt(ev) {
+		const { loop, song } = getPlayer()
+		if (!this.canScroll() || !loop || !loop.enabled) return null
+		const { startX, endX } = this.render.progressBarRender.getLoopPosition(
+			song.getEnd(),
+			loop
+		)
+		const tolerance = ev.pointerType == "touch" ? 16 : 6
+		const toStart = Math.abs(ev.clientX - startX)
+		const toEnd = Math.abs(ev.clientX - endX)
+		if (Math.min(toStart, toEnd) > tolerance) return null
+		//Short loops are only a few pixels wide, so the side of the pointer decides
+		return ev.clientX < (startX + endX) / 2 ? "start" : "end"
 	}
 
 	/********* KEYBOARD *********/

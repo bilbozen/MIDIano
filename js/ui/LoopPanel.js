@@ -24,7 +24,7 @@ export const createLoopPanel = () => {
 		type: "checkbox",
 		label: "Enable looping",
 		value: loop.enabled,
-		onChange: ev => change(l => (l.enabled = ev.target.checked))
+		onChange: () => getPlayer().toggleLoop()
 	})
 	const createMeasureSlider = (label, value, onChange) =>
 		SettingUI.createSettingDiv({
@@ -47,14 +47,7 @@ export const createLoopPanel = () => {
 	buttons.append(
 		createButton("← Move", () => change(l => l.move(-1))),
 		createButton("Move →", () => change(l => l.move(1))),
-		createButton("Current measure", () => {
-			const { song } = getPlayer()
-			const measure = song.getMeasureIndexAt(Math.max(0, getPlayer().getTime()))
-			change(l => {
-				l.setRange(measure, measure + l.end - l.start)
-				l.enabled = true
-			})
-		})
+		createButton("Current measure", () => getPlayer().loopCurrentMeasure())
 	)
 
 	const update = () => {
