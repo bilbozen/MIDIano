@@ -5,10 +5,15 @@ import {
 	saveCurrentSettings
 } from "./LocalStorageHandler.js"
 
+//Has to be increased when saved values of an earlier version should not be used anymore
+const SETTINGS_VERSION = 2
+
 class Settings {
 	constructor(ui) {
 		this.settings = getDefaultSettings()
 		let savedSettings = getGlobalSavedSettings()
+		//The piano is at the edge of the screen since version 2
+		if (!(savedSettings.version >= 2)) delete savedSettings.pianoPosition
 
 		this.settingsById = {}
 		Object.keys(this.settings).forEach(tabId =>
@@ -68,7 +73,7 @@ export const runSettingAction = settingId => {
 	if (actions[settingId]) actions[settingId]()
 }
 export const getSettingObject = () => {
-	let obj = {}
+	let obj = { version: SETTINGS_VERSION }
 	for (let key in globalSettings.settingsById) {
 		if (globalSettings.settingsById[key].type == "action") continue
 		obj[key] = globalSettings.settingsById[key].value

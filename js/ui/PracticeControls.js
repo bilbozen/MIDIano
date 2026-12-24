@@ -23,10 +23,13 @@ export class PracticeControls {
 		this.endField = this.createMeasureField("Loop end", (loop, value) =>
 			loop.setRange(Math.min(value, loop.start), value)
 		)
-		const hereButton = DomHelper.createTextButton("loopHere", "Here", () =>
-			getPlayer().loopCurrentMeasure()
+		const hereButton = DomHelper.createIconButton(
+			"loopHere",
+			"map-pin",
+			() => getPlayer().loopCurrentMeasure()
 		)
-		hereButton.title = "Move the loop to the current measure"
+		hereButton.appendChild(createText("span", "Start here", "toggleLabel"))
+		setLabel(hereButton, "Start the loop where the song is now")
 		this.optionsButton = DomHelper.createIconButton(
 			"loopOptions",
 			"ellipsis-vertical",

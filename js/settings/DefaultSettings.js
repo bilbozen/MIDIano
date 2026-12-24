@@ -58,15 +58,8 @@ const defaultSettings = {
 				id: "reverseNoteDirection",
 				label: "Reverse note direction",
 				value: false,
-				onChange: ev => {
-					setSetting("reverseNoteDirection", ev.target.checked)
-					setSetting(
-						"pianoPosition",
-						Math.abs(parseInt(getSetting("pianoPosition")) + 1)
-					)
-				}
+				onChange: ev => setSetting("reverseNoteDirection", ev.target.checked)
 			},
-
 			{
 				type: "checkbox",
 				id: "showBPM",
@@ -159,8 +152,8 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "pianoPosition",
-				label: "Piano position",
-				value: 20,
+				label: "Space behind the piano (%)",
+				value: 0,
 				min: 0,
 				max: 100,
 				step: 1,

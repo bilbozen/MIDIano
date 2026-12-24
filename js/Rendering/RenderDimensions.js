@@ -32,7 +32,11 @@ export class RenderDimensions {
 	 */
 	resize() {
 		this.windowWidth = Math.floor(window.innerWidth)
-		this.windowHeight = Math.floor(window.innerHeight)
+		//The bar at the bottom of phones without a home button shouldn't cover the keys
+		const safeBottom = parseInt(
+			getComputedStyle(document.documentElement).getPropertyValue("--safeBottom")
+		)
+		this.windowHeight = Math.floor(window.innerHeight) - (safeBottom || 0)
 
 		this.keyDimensions = {}
 		this.computeKeyDimensions()
@@ -284,8 +288,12 @@ export class RenderDimensions {
 	getMilisecondsDisplayedAfter() {
 		let pianoPos = getSetting("pianoPosition") / 100
 		return (
-			pianoPos *
-			(this.getNoteToHeightConst() / getSetting("playedNoteFalloffSpeed"))
+			//Is 0 if there is no space behind the piano
+			Math.max(
+				1,
+				pianoPos *
+					(this.getNoteToHeightConst() / getSetting("playedNoteFalloffSpeed"))
+			)
 		)
 	}
 

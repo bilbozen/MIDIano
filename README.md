@@ -33,6 +33,7 @@ To connect a MIDI-Keyboard the browser also needs to support the <a href='https:
 - Plays MIDI and MusicXML files (.mid, .musicxml, .mxl), with a searchable song library stored in the browser
 - Practice: wait for the correct notes, loop a section and use a metronome right from the toolbar, change speed and key, mute or hide tracks
 - Scored Mode, Free Mode (play and record) and Pitch Practice
+- Drag the falling notes or use the mouse wheel to move through the song
 - Input from the piano on the screen (several fingers), the computer keyboard or a MIDI keyboard; output to MIDI devices
 - Sheet music with cursor, note names, chords and suggested or own fingerings; print or save as PDF
 - Customizable tracks, colors, particles, background, equalizer and hotkeys

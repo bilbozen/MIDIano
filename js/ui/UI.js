@@ -58,7 +58,10 @@ export class UI {
 		)
 
 		this.sheet = new SheetView(
-			height => render.onSheetHeightChanged(height),
+			height => {
+				document.documentElement.style.setProperty("--sheetHeight", height + "px")
+				render.onSheetHeightChanged(height)
+			},
 			notes => new FingerDialog(notes, () => this.sheet.refresh())
 		)
 
@@ -76,6 +79,13 @@ export class UI {
 		;["enableMetronome", "metronomeVolume"].forEach(id =>
 			setSettingCallback(id, () => this.updateToolbar())
 		)
+		const updateDirection = () =>
+			document.body.classList.toggle(
+				"reversedNotes",
+				getSetting("reverseNoteDirection")
+			)
+		setSettingCallback("reverseNoteDirection", updateDirection)
+		updateDirection()
 		addBindingChangeCallback(() => this.updateToolbar())
 		window.addEventListener("resize", () => this.updateLayout())
 		this.updateToolbar()

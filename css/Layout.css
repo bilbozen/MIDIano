@@ -2,6 +2,7 @@
 :root {
 	--toolbarHeight: 52px;
 	--progressBarHeight: 24px;
+	--sheetHeight: 0px;
 	--safeBottom: env(safe-area-inset-bottom, 0px);
 }
 body {
@@ -101,10 +102,9 @@ body {
 	min-width: 30px;
 	padding: 0 4px;
 }
-.toolbar #loopHere {
-	min-width: 0;
-	padding: 0 8px;
-	font-size: 14px;
+/* Keeps its space, so that the other buttons don't move */
+.loopRange.inactive #loopHere {
+	visibility: hidden;
 }
 .measureField .btn {
 	font-size: 18px;
@@ -596,26 +596,41 @@ body[data-mode="scored"] #sheetContainer.visible {
 	stroke: #1e88e5;
 }
 
+/* The notes can be dragged to move through the song */
+body[data-mode="song"] .noteCanvas {
+	cursor: grab;
+}
+body.draggingNotes .noteCanvas {
+	cursor: grabbing;
+}
+
 /* OVERLAYS */
 .zoomGroup {
 	position: absolute;
-	bottom: var(--safeBottom);
-	left: env(safe-area-inset-left, 0px);
+	top: calc(
+		var(--toolbarHeight) + var(--progressBarHeight) + var(--modeBarHeight) +
+			var(--sheetHeight)
+	);
+	right: env(safe-area-inset-right, 0px);
 	z-index: 110;
 	display: flex;
 	background-color: var(--bgColor);
-	border-top-right-radius: var(--radius);
+	border-bottom-left-radius: var(--radius);
 }
-/* The piano reaches the bottom of low screens */
-@media (max-height: 450px) {
-	.zoomGroup {
-		top: calc(var(--toolbarHeight) + var(--progressBarHeight));
-		bottom: auto;
-		left: auto;
-		right: env(safe-area-inset-right, 0px);
-	}
-	body:has(.modeBar) .zoomGroup {
-		top: calc(var(--toolbarHeight) + var(--progressBarHeight) + 50px);
+/* The piano is at the top */
+.reversedNotes .zoomGroup {
+	top: auto;
+	bottom: var(--safeBottom);
+}
+body {
+	--modeBarHeight: 0px;
+}
+body:has(.modeBar) {
+	--modeBarHeight: 60px;
+}
+@media (max-width: 480px) {
+	body:has(.modeBar) {
+		--modeBarHeight: 104px;
 	}
 }
 .zoomGroup .btn {
@@ -629,6 +644,11 @@ body[data-mode="scored"] #sheetContainer.visible {
 	.zoomGroup .btn:hover {
 		color: var(--fontColor);
 		background-color: var(--hoverBgColor);
+	}
+}
+@media (max-width: 480px) {
+	.zoomGroup .btn {
+		padding: 0 7px;
 	}
 }
 .onlySheet .zoomGroup {

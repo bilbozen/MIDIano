@@ -11,6 +11,11 @@ import { getMidiHandler } from "./MidiInputHandler.js"
 import { getPlayer } from "./player/Player.js"
 import { getSetting } from "./settings/Settings.js"
 
+const DRAG_THRESHOLD = 4
+const WHEEL_LINE_HEIGHT = 32
+//Without wheel events for this time in ms the song continues
+const WHEEL_END_DELAY = 250
+
 export class InputListeners {
 	constructor(ui, render) {
 		this.grabSpeed = []
@@ -51,7 +56,7 @@ export class InputListeners {
 		body.addEventListener(
 			"touchmove",
 			ev => {
-				if (ev.target == body) ev.preventDefault()
+				if (this.render.isNoteArea(ev.target)) ev.preventDefault()
 			},
 			{ passive: false }
 		)
@@ -59,53 +64,79 @@ export class InputListeners {
 	canScroll() {
 		return getPlayer().song && getPlayer().mode == "song"
 	}
-	onWheel(event) {
-		if (event.target != document.body || !this.canScroll()) return
-		if (event.deltaY == 0) return
-
-		let alreadyScrolling = getPlayer().scrolling != 0
-		getPlayer().scrolling += 0.5 * Math.sign(event.deltaY)
-		if (!alreadyScrolling) {
-			getPlayer().handleScroll()
-		}
+	/**
+	 * Moves the song as far as the notes move on the screen.
+	 *
+	 * @param {Number} height in pixels, positive values move the notes down
+	 */
+	scrollBy(height) {
+		const direction = getSetting("reverseNoteDirection") ? -1 : 1
+		getPlayer().seek(
+			getPlayer().getTime() + direction * this.render.getTimeFromHeight(height)
+		)
 	}
-	onPointerDown(ev) {
+	/**
+	 * The song is paused while it is moved.
+	 */
+	startScrolling() {
+		if (this.isScrolling) return
+		this.isScrolling = true
+		this.wasPlaying = !getPlayer().paused
+		getPlayer().pause()
+	}
+	stopScrolling() {
+		if (!this.isScrolling) return
+		this.isScrolling = false
+		window.clearTimeout(this.wheelTimeout)
+		if (this.wasPlaying) getPlayer().resume()
+	}
+	onWheel(ev) {
 		if (
-			ev.target != document.body ||
+			!ev.deltaY ||
 			this.grabPointer !== undefined ||
 			!this.canScroll() ||
-			!this.render.isOnMainCanvas({ x: ev.clientX, y: ev.clientY })
+			!this.render.isNoteArea(ev.target)
 		) {
 			return
 		}
+		this.startScrolling()
+		//Some browsers count lines instead of pixels
+		this.scrollBy(-ev.deltaY * (ev.deltaMode == 1 ? WHEEL_LINE_HEIGHT : 1))
+		window.clearTimeout(this.wheelTimeout)
+		this.wheelTimeout = window.setTimeout(
+			() => this.stopScrolling(),
+			WHEEL_END_DELAY
+		)
+	}
+	onPointerDown(ev) {
+		if (
+			ev.button != 0 ||
+			this.grabPointer !== undefined ||
+			!this.canScroll() ||
+			!this.render.isNoteArea(ev.target)
+		) {
+			return
+		}
+		this.stopScrolling()
 		this.grabPointer = ev.pointerId
 		this.lastY = ev.clientY
-		this.grabSpeed = []
-		this.wasPaused = getPlayer().paused
-		getPlayer().scrolling = 0
 	}
 	onPointerMove(ev) {
 		this.render.setMouseCoords(ev.clientX, ev.clientY)
 		if (ev.pointerId !== this.grabPointer) return
-		const yChange =
-			(getSetting("reverseNoteDirection") ? -1 : 1) * (this.lastY - ev.clientY)
-		if (yChange == 0) return
-		getPlayer().pause()
-		getPlayer().setTime(
-			getPlayer().getTime() - this.render.getTimeFromHeight(yChange)
-		)
-		this.grabSpeed.push(yChange)
-		if (this.grabSpeed.length > 3) this.grabSpeed.shift()
+		const height = ev.clientY - this.lastY
+		//A click that moves a little should not interrupt the song
+		if (!this.isScrolling && Math.abs(height) < DRAG_THRESHOLD) return
+		if (!this.isScrolling) document.body.classList.add("draggingNotes")
+		this.startScrolling()
+		this.scrollBy(height)
 		this.lastY = ev.clientY
 	}
 	onPointerUp(ev) {
 		if (ev.pointerId !== this.grabPointer) return
 		this.grabPointer = undefined
-		if (this.grabSpeed.length) {
-			getPlayer().scrolling = this.grabSpeed[this.grabSpeed.length - 1] / 50
-			getPlayer().handleScroll()
-		}
-		if (!this.wasPaused) getPlayer().resume()
+		document.body.classList.remove("draggingNotes")
+		this.stopScrolling()
 	}
 
 	addProgressBarListeners() {

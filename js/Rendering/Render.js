@@ -34,6 +34,11 @@ export class Render {
 			setSettingCallback(settingId, () => this.pianoRender.resize())
 		)
 
+		//The piano moves to the other side of the screen
+		setSettingCallback("reverseNoteDirection", () =>
+			this.pianoRender.repositionCanvases()
+		)
+
 		this.renderDimensions.showAll()
 		this.setupCanvases()
 
@@ -392,6 +397,7 @@ export class Render {
 					left: "0px"
 				}
 			)
+			this.cnv.className = "noteCanvas"
 			document.body.appendChild(this.cnv)
 			this.ctx = this.cnv.getContext("2d")
 		}
@@ -434,14 +440,12 @@ export class Render {
 		return !tracks[note.track] || !tracks[note.track].draw
 	}
 
-	isOnMainCanvas(position) {
-		return (
-			(position.y > this.renderDimensions.getTopHeight() &&
-				position.y < this.renderDimensions.getAbsolutePianoPosition()) ||
-			position.y >
-				this.renderDimensions.getAbsolutePianoPosition() +
-					this.renderDimensions.whiteKeyHeight
-		)
+	/**
+	 * @param {EventTarget} element
+	 * @returns {Boolean} whether it is the area in which the notes are falling
+	 */
+	isNoteArea(element) {
+		return [document.body, this.cnvBG, this.cnv].includes(element)
 	}
 	setMouseCoords(x, y) {
 		this.mouseX = x

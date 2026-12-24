@@ -59,9 +59,7 @@ class Player {
 		this.startDelay = START_DELAY
 		this.lastTime = this.audioPlayer.getContextTime()
 		this.progress = 0
-		this.scrollOffset = 0
 		this.paused = true
-		this.scrolling = 0
 		this.countInEnd = 0
 		this.noteSequence = []
 		this.nextBeatIndex = 0
@@ -151,11 +149,8 @@ class Player {
 		if (!wasPaused) this.resume()
 	}
 
-	getTimeWithScrollOffset(scrollOffset) {
-		return this.progress + this.startDelay - scrollOffset
-	}
 	getTime() {
-		return this.progress + this.startDelay - this.scrollOffset
+		return this.progress + this.startDelay
 	}
 	/**
 	 * The time between two updates of the player, needed to judge the timing of played notes.
@@ -172,9 +167,6 @@ class Player {
 				(this.audioPlayer.getContextTime() - this.lastTime) * this.playbackSpeed
 			)
 		)
-	}
-	getTimeWithoutScrollOffset() {
-		return this.progress + this.startDelay
 	}
 	setTime(seconds) {
 		if (!this.song) return
@@ -308,7 +300,6 @@ class Player {
 	setSong(song, settings = {}) {
 		this.playalong.reset()
 		this.progress = 0
-		this.scrollOffset = 0
 		this.inputPlayedNotes = []
 		this.song = song
 		song.fingering = settings.fingering || {}
@@ -350,7 +341,6 @@ class Player {
 	 */
 	restart() {
 		if (!this.song) return
-		this.scrolling = 0
 		if (this.isLoopActive()) {
 			this.restartLoop()
 			return
@@ -396,59 +386,6 @@ class Player {
 		}
 		this.countInEnd = this.audioPlayer.getContextTime() + beats * beatLength
 	}
-	handleScroll(stacksize) {
-		if (this.scrolling != 0) {
-			if (!this.song) {
-				this.scrolling = 0
-				return
-			}
-			this.lastTime = this.audioPlayer.getContextTime()
-			let newScrollOffset = this.scrollOffset + 0.01 * this.scrolling
-			//get hypothetical time with new scrollOffset.
-			let oldTime = this.getTimeWithScrollOffset(this.scrollOffset)
-			let newTime = this.getTimeWithScrollOffset(newScrollOffset)
-
-			//limit scroll past end
-			if (this.song && newTime > 1 + this.song.getEnd() / 1000) {
-				this.scrolling = 0
-				newScrollOffset =
-					this.getTimeWithoutScrollOffset() - (1 + this.song.getEnd() / 1000)
-			}
-
-			//limit scroll past beginning
-			if (newTime < oldTime && newTime < this.startDelay) {
-				this.scrolling = 0
-				newScrollOffset = this.getTimeWithoutScrollOffset() - this.startDelay
-			}
-
-			this.scrollOffset = newScrollOffset
-
-			//dampen scroll amount somehow...
-			this.scrolling =
-				(Math.abs(this.scrolling) -
-					Math.max(
-						Math.abs(this.scrolling * 0.003),
-						this.playbackSpeed * 0.001
-					)) *
-					(Math.abs(this.scrolling) / this.scrolling) || 0
-
-			//set to zero if only minimal scrollingspeed left
-			if (Math.abs(this.scrolling) <= this.playbackSpeed * 0.005) {
-				this.scrolling = 0
-				this.resetNoteSequence()
-			}
-			//limit recursion
-			if (!stacksize) stacksize = 0
-			if (stacksize > 50) {
-				window.setTimeout(() => {
-					this.handleScroll()
-				}, 25)
-				return
-			}
-			this.handleScroll(++stacksize)
-			return
-		}
-	}
 	getBPM(time) {
 		if (!this.song) return 0
 		const bpms = this.song.temporalData.bpms
@@ -469,7 +406,7 @@ class Player {
 		if (delta < 0.0069) return
 		this.lastTime = currentContextTime
 
-		if (this.paused || this.scrolling != 0 || !this.song) return
+		if (this.paused || !this.song) return
 		if (currentContextTime < this.countInEnd) return
 
 		let oldProgress = this.progress
@@ -558,7 +495,6 @@ class Player {
 	stop() {
 		this.pause()
 		this.progress = 0
-		this.scrollOffset = 0
 		if (this.song) this.resetNoteSequence()
 	}
 	resume() {
