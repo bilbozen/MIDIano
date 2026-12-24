@@ -9,11 +9,30 @@ export const getInstrumentUrl = (instrument, soundfontName) =>
 		? "./FluidR3_GM/percussion-mp3.js"
 		: SOUNDFONT_URL + soundfontName + "/" + instrument + "-mp3.js"
 
+const loadingInstruments = new Map()
+
 export class SoundfontLoader {
+	/**
+	 * Every played key asks for its instrument, so one that is still loading isn't loaded again.
+	 */
+	static loadInstrument(instrument, soundfontName, context) {
+		const url = getInstrumentUrl(instrument, soundfontName)
+		if (!loadingInstruments.has(url)) {
+			loadingInstruments.set(
+				url,
+				SoundfontLoader.downloadInstrument(
+					instrument,
+					soundfontName,
+					context
+				).finally(() => loadingInstruments.delete(url))
+			)
+		}
+		return loadingInstruments.get(url)
+	}
 	/**
 	 * Downloads an instrument and decodes the sounds of all its notes.
 	 */
-	static async loadInstrument(instrument, soundfontName, context) {
+	static async downloadInstrument(instrument, soundfontName, context) {
 		try {
 			const response = await fetch(getInstrumentUrl(instrument, soundfontName))
 			if (!response.ok) throw new Error(response.statusText)

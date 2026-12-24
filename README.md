@@ -40,6 +40,12 @@ To connect a MIDI-Keyboard the browser also needs to support the <a href='https:
 - Can be installed on the home screen, songs and instruments can be saved for offline use
 - Export and import of songs and settings
 
+#### Run it on a PC :
+
+1. Download this folder (Code > Download ZIP) and extract it.
+2. Windows: double-click `start-windows.bat` and keep the window that opens. Mac or Linux: run `python3 -m http.server 8123` in the folder and open http://localhost:8123 in Chrome.
+3. Connect the MIDI keyboard, click "MIDI Keyboard" in the menu and allow the access. Use Chrome or Edge.
+
 #### Development :
 
 There is no build step. Serve the folder with any web server, for example:

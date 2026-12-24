@@ -40,13 +40,18 @@ class Player {
 		this.audioPlayer = new AudioPlayer()
 		this.playalong = new Playalong()
 
-		getMidiHandler().setNoteOnCallback((noteNumber, velocity) =>
-			this.addInputNoteOn(
-				noteNumber,
-				velocity,
+		getMidiHandler().setNoteOnCallback((noteNumber, velocity) => {
+			const isAudible =
 				getSetting("midiInputSound") && !getMidiHandler().isOutputActive()
+			if (isAudible) this.prepareInput()
+			this.addInputNoteOn(noteNumber, velocity, isAudible)
+		})
+		getMidiHandler().setReleaseAllCallback(() => {
+			Object.keys(this.inputActiveNotes).forEach(key =>
+				this.addInputNoteOff(parseInt(key))
 			)
-		)
+			this.setInputPedal(false)
+		})
 		getMidiHandler().setNoteOffCallback(this.addInputNoteOff.bind(this))
 		getMidiHandler().setPedalCallback(this.setInputPedal.bind(this))
 

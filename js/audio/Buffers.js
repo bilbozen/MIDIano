@@ -6,16 +6,13 @@ export const getBuffers = () => {
 }
 export const getBufferForNote = (soundfontName, instrument, noteNumber) => {
 	let noteKey = CONST.MIDI_NOTE_TO_KEY[noteNumber + 21]
-	let buffer
 	if (instrument == "percussion") {
 		soundfontName = "FluidR3_GM"
 	}
-	try {
-		buffer = buffers[soundfontName][instrument][noteKey]
-	} catch (e) {
-		console.error(e)
-	}
-	return buffer
+	//There is no sound while the instrument is still loading
+	return hasBuffer(soundfontName, instrument)
+		? buffers[soundfontName][instrument][noteKey]
+		: undefined
 }
 export const hasBuffer = (soundfontName, instrument) =>
 	buffers.hasOwnProperty(soundfontName) &&

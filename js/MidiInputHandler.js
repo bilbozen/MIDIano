@@ -56,8 +56,13 @@ class MidiInputHandler {
 		)
 	}
 	connectSavedDevices() {
+		this.releaseDisconnectedInputs()
 		const saved = this.getSavedDevices()
-		if (!saved) return
+		if (!saved) {
+			//Most people have a single keyboard, so it works without choosing it first
+			this.getAvailableInputDevices().forEach(device => this.addInput(device))
+			return
+		}
 		this.getAvailableInputDevices()
 			.filter(device => saved.inputs.includes(device.id))
 			.forEach(device => this.connectInput(device))
@@ -65,6 +70,17 @@ class MidiInputHandler {
 			this.getAvailableOutputDevices().find(
 				device => device.id == saved.output
 			) || null
+	}
+	/**
+	 * A keyboard that is unplugged can't tell anymore that its keys are released.
+	 */
+	releaseDisconnectedInputs() {
+		Object.values(this.activeInputs)
+			.filter(device => device.state == "disconnected")
+			.forEach(device => {
+				delete this.activeInputs[device.id]
+				this.releaseAllCallback()
+			})
 	}
 	addDeviceChangeCallback(callback) {
 		this.deviceChangeCallbacks.push(callback)
@@ -93,6 +109,9 @@ class MidiInputHandler {
 	setNoteOffCallback(callback) {
 		this.noteOffCallback = callback
 	}
+	setReleaseAllCallback(callback) {
+		this.releaseAllCallback = callback
+	}
 	setPedalCallback(callback) {
 		this.pedalCallback = callback
 	}
@@ -112,6 +131,7 @@ class MidiInputHandler {
 	clearInput(device) {
 		device.onmidimessage = null
 		delete this.activeInputs[device.id]
+		this.releaseAllCallback()
 		this.saveDevices()
 	}
 	addOutput(device) {
@@ -186,6 +206,7 @@ class MidiInputHandler {
 	noteOnCallback() {}
 	noteOffCallback() {}
 	pedalCallback() {}
+	releaseAllCallback() {}
 	keyBindingCallback() {}
 }
 const theMidiHandler = new MidiInputHandler()
