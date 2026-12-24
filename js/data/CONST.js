@@ -1,12 +1,12 @@
 export var CONST = {
 	TRACK_COLORS: [
-		{ white: "#ffa000", black: "#ff8f00" }, //orange
-		{ white: "#1e88e5", black: "#1976d2" }, //blue
-		{ white: "#43a047", black: "#388e3c" }, //green
-		{ white: "#ffeb3b", black: "#fdd835" }, //yellow
-		{ white: "#9c27b0", black: "#8e24aa" }, //pink
-		{ white: "#f44336", black: "#e53935" }, //red
-		{ white: "#673ab7", black: "#5e35b1" } //purple
+		{ white: "#ffa000", black: "#e07b00" }, //orange
+		{ white: "#1e88e5", black: "#1565c0" }, //blue
+		{ white: "#43a047", black: "#2e7d32" }, //green
+		{ white: "#ffeb3b", black: "#f2c200" }, //yellow
+		{ white: "#9c27b0", black: "#7b1fa2" }, //pink
+		{ white: "#f44336", black: "#d32f2f" }, //red
+		{ white: "#673ab7", black: "#4f2da0" } //purple
 
 		// { white: "rgb(40,50,90)", black: "Blue" },
 		// { white: "rgb(50,90,60)", black: "rgb(20,85,40)" },

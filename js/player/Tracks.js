@@ -1,5 +1,16 @@
 import { CONST } from "../data/CONST.js"
 
+//Earlier defaults for black keys, which were hard to tell apart from the white ones
+const OLD_BLACK_COLORS = [
+	"#ff8f00",
+	"#1976d2",
+	"#388e3c",
+	"#fdd835",
+	"#8e24aa",
+	"#e53935",
+	"#5e35b1"
+]
+
 var theTracks = {}
 export const getTracks = () => {
 	return theTracks
@@ -14,14 +25,19 @@ export const getTrack = trackId => {
 export const setupTracks = (activeTracks, savedTracks = {}) => {
 	theTracks = {}
 	activeTracks.forEach((track, trackId) => {
+		const defaultColor = CONST.TRACK_COLORS[trackId % CONST.TRACK_COLORS.length]
 		theTracks[trackId] = {
 			draw: true,
-			color: { ...CONST.TRACK_COLORS[trackId % CONST.TRACK_COLORS.length] },
+			color: { ...defaultColor },
 			volume: 100,
 			name: track.name || "Track " + (trackId + 1),
 			requiredToPlay: false,
 			...savedTracks[trackId],
 			index: trackId
+		}
+		const { color } = theTracks[trackId]
+		if (OLD_BLACK_COLORS.includes(color.black)) {
+			theTracks[trackId].color = { ...color, black: defaultColor.black }
 		}
 	})
 }

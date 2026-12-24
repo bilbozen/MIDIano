@@ -300,8 +300,8 @@ export class NoteRender {
 		this.ctx.globalAlpha = 1
 		this.ctx.strokeStyle = getSetting("strokeNotesColor")
 		this.ctx.lineWidth = getSetting("strokeNotesWidth")
-		this.ctx.fillStyle = getSetting("inputNoteColor")
 		inputActiveNotes.forEach(noteInfo => {
+			this.ctx.fillStyle = noteInfo.fillStyle
 			this.createNoteParticle(noteInfo)
 			this.pianoRender.drawActiveInputKey(
 				parseInt(noteInfo.noteNumber),
@@ -311,6 +311,7 @@ export class NoteRender {
 			this.ctx.fill()
 		})
 		inputPlayedNotes.forEach(noteInfo => {
+			this.ctx.fillStyle = noteInfo.fillStyle
 			// noteInfo.y += this.renderDimensions.whiteKeyHeight
 			this.drawNoteAfter(noteInfo)
 			this.ctx.fill()

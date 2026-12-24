@@ -15,7 +15,7 @@ import { getTrackColor, isTrackDrawn } from "../player/Tracks.js"
 import { getPlayerState } from "../player/Player.js"
 import { InSongTextRenderer } from "./InSongTextRenderer.js"
 import { NoteLabelRender } from "./NoteLabelRender.js"
-import { getNoteColor } from "./NoteColors.js"
+import { getInputNoteColor, getNoteColor } from "./NoteColors.js"
 
 const DEBUG = true
 
@@ -175,7 +175,7 @@ export class Render {
 			)
 		}
 		playerState.markedKeys.forEach(noteNumber =>
-			this.pianoRender.drawKeyMark(noteNumber, getSetting("inputNoteColor"))
+			this.pianoRender.drawKeyMark(noteNumber, getInputNoteColor(isBlack(noteNumber)))
 		)
 
 		this.overlayRender.render()
@@ -243,7 +243,7 @@ export class Render {
 						offTime: playerState.ctxTime * 1000 + 0,
 						duration: playerState.ctxTime * 1000 - activeInputNote.timestamp,
 						velocity: 127,
-						fillStyle: getSetting("inputNoteColor")
+						fillStyle: getInputNoteColor(isBlack(activeInputNote.noteNumber))
 					},
 					playerState.ctxTime
 				)
@@ -263,7 +263,7 @@ export class Render {
 						offTime: playedInputNote.offTime,
 						duration: playerState.ctxTime * 1000 - playedInputNote.timestamp,
 						velocity: 127,
-						fillStyle: getSetting("inputNoteColor")
+						fillStyle: getInputNoteColor(isBlack(playedInputNote.noteNumber))
 					},
 					playerState.ctxTime
 				)
