@@ -1,25 +1,32 @@
 import { DomHelper } from "./DomHelper.js"
+import { createIcon } from "./Icons.js"
 import { createText, Screen } from "./Screen.js"
 
 /**
- * @param {Array} entries [{ title, text, glyph, onClick }]
+ * @param {Array} modes [{ title, text, icon, onClick }]
+ * @param {Array} tools the same, shown smaller below the modes
  */
-export const createMainMenu = entries => {
+export const createMainMenu = (modes, tools) => {
 	const screen = new Screen("Midiano", { canClose: false })
-	const list = DomHelper.createDivWithClass("mainMenu")
-	entries.forEach(({ title, text, glyph, onClick }) => {
+	screen.element.classList.add("menuScreen")
+	screen.add(createTiles(modes, "modeTiles"), createTiles(tools, "toolTiles"))
+	return screen
+}
+
+const createTiles = (entries, className) => {
+	const list = DomHelper.createDivWithClass(className)
+	entries.forEach(({ title, text, icon, onClick }) => {
 		const tile = DomHelper.createElement(
 			"button",
 			{},
 			{ className: "menuTile", type: "button", onclick: onClick }
 		)
 		tile.append(
-			DomHelper.getGlyphicon(glyph),
+			createIcon(icon),
 			createText("b", title),
 			createText("small", text)
 		)
 		list.appendChild(tile)
 	})
-	screen.add(list)
-	return screen
+	return list
 }

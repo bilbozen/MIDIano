@@ -1,6 +1,7 @@
 import { getPlayer } from "../player/Player.js"
 import { getFinger } from "../theory/FingeringStore.js"
 import { getNoteName, spellNote } from "../theory/Keys.js"
+import { openDialog } from "./ConfirmDialog.js"
 import { DomHelper } from "./DomHelper.js"
 import { createButton, createSelect, createText } from "./Screen.js"
 
@@ -9,11 +10,10 @@ import { createButton, createSelect, createText } from "./Screen.js"
  */
 export class FingerDialog {
 	constructor(notes, onChange) {
-		const dialog = DomHelper.createDivWithClass("dialog")
-		dialog.appendChild(createText("h2", "Fingering"))
+		const content = DomHelper.createDiv()
 		notes.forEach(note => {
 			const midiNote = note.noteNumber + 21
-			dialog.appendChild(
+			content.appendChild(
 				createSelect(
 					getNoteName(midiNote, "Sharps") + spellNote(midiNote, 2).octave,
 					[{ text: "Automatic", value: "" }, 1, 2, 3, 4, 5],
@@ -24,12 +24,12 @@ export class FingerDialog {
 					}
 				)
 			)
-			dialog.appendChild(
+			content.appendChild(
 				createText("small", "Now: " + (getFinger(note) || "-"), "hint")
 			)
 		})
-		dialog.appendChild(createButton("Done", () => dialog.remove(), "primary"))
-		document.querySelectorAll(".dialog").forEach(open => open.remove())
-		document.body.appendChild(dialog)
+		const buttons = DomHelper.createDivWithClass("dialogButtons")
+		const dialog = openDialog("Fingering", [content, buttons])
+		buttons.append(createButton("Done", () => dialog.close(), "primary"))
 	}
 }

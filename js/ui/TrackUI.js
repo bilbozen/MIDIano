@@ -6,6 +6,7 @@ import {
 	setTrackColor
 } from "../player/Tracks.js"
 import { getPlayer } from "../player/Player.js"
+import { makeCollapsible } from "./Collapsible.js"
 import { SettingUI } from "./SettingUI.js"
 
 /**
@@ -31,32 +32,15 @@ export const createTrackDiv = trackId => {
 	let trackDiv = DomHelper.createDivWithIdAndClass(
 		"trackDiv" + trackId,
 		"innerMenuContDiv settingGroupContainer",
-		{
-			borderLeft: "5px solid " + getTrackColor(trackId).white
-		}
+		{ borderLeftColor: getTrackColor(trackId).white }
 	)
 
-	clickableTitleDiv = DomHelper.createDivWithClass("clickableTitle")
-	let collapsed = false
-
-	let glyph = DomHelper.getGlyphicon(collapsed ? "plus" : "minus")
-	glyph.classList.add("collapserGlyphSpan")
-	clickableTitleDiv.appendChild(glyph)
-
-	if (collapsed) {
-		trackDiv.classList.add("collapsed")
-	}
-	clickableTitleDiv.onclick = () => {
-		if (collapsed) {
-			collapsed = false
-			trackDiv.classList.remove("collapsed")
-			DomHelper.replaceGlyph(clickableTitleDiv, "plus", "minus")
-		} else {
-			collapsed = true
-			trackDiv.classList.add("collapsed")
-			DomHelper.replaceGlyph(clickableTitleDiv, "minus", "plus")
-		}
-	}
+	clickableTitleDiv = DomHelper.createElementWithClass(
+		"clickableTitle",
+		"button",
+		{},
+		{ type: "button" }
+	)
 
 	//Name
 	trackName = DomHelper.createDivWithIdAndClass(
@@ -71,7 +55,7 @@ export const createTrackDiv = trackId => {
 		"instrumentName" + trackObj.index,
 		"instrumentName"
 	)
-	instrumentName.innerHTML = currentInstrument
+	instrumentName.textContent = formatInstrument(currentInstrument)
 
 	let btnGrp = DomHelper.createButtonGroup(false)
 
@@ -135,7 +119,6 @@ export const createTrackDiv = trackId => {
 		type: "checkbox",
 		label: "Require playalong",
 		value: trackObj.requiredToPlay,
-		isChecked: () => trackObj.requiredToPlay,
 		onChange: () => {
 			trackObj.requiredToPlay = !trackObj.requiredToPlay
 			getPlayer().playalong.reset()
@@ -147,7 +130,7 @@ export const createTrackDiv = trackId => {
 		label: "White note color",
 		value: getTrackColor(trackId).white,
 		onChange: colorString => {
-			trackDiv.style.borderLeft = "5px solid " + colorString
+			trackDiv.style.borderLeftColor = colorString
 			setTrackColor(trackId, "white", colorString)
 			getPlayer().saveSongSettings()
 		}
@@ -165,23 +148,30 @@ export const createTrackDiv = trackId => {
 	DomHelper.appendChildren(btnGrp, [
 		hideButton,
 		muteButton,
-		DomHelper.getDivider(),
 		requireToPlayAlongButton,
-		DomHelper.getDivider(),
 		colorPickerWhite,
 		colorPickerBlack
 	])
 
-	DomHelper.appendChildren(clickableTitleDiv, [trackName, instrumentName])
+	const names = DomHelper.createDivWithClass("trackNames")
+	names.append(trackName, instrumentName)
+	clickableTitleDiv.appendChild(names)
 	DomHelper.appendChildren(trackDiv, [
 		clickableTitleDiv,
-		DomHelper.getDivider(),
 		volumeSlider,
 		btnGrp
 	])
+
+	makeCollapsible(trackDiv, clickableTitleDiv, false)
 
 	const save = () => getPlayer().saveSongSettings()
 	trackDiv.addEventListener("change", save)
 	trackDiv.addEventListener("click", save)
 	return trackDiv
 }
+
+/**
+ * "acoustic_grand_piano" to "Acoustic grand piano"
+ */
+const formatInstrument = name =>
+	name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, " ")

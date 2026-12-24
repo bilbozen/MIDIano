@@ -1,6 +1,6 @@
 import { DomHelper } from "../ui/DomHelper.js"
 import { getSetting } from "../settings/Settings.js"
-import { isBlack } from "../Util.js"
+import { isBlack, FONT } from "../Util.js"
 import { getNoteName } from "../theory/Keys.js"
 import { getNoteBindings } from "../input/KeyBindings.js"
 /**
@@ -203,7 +203,7 @@ export class PianoRender {
 	drawWhiteKeyNames(ctx) {
 		ctx.fillStyle = "black"
 		const fontSize = this.renderDimensions.whiteKeyWidth / 2.2
-		ctx.font = fontSize + "px Arial black"
+		ctx.font = fontSize + "px " + FONT
 		for (
 			let i = Math.max(0, this.renderDimensions.minNoteNumber);
 			i <= this.renderDimensions.maxNoteNumber;
@@ -224,7 +224,7 @@ export class PianoRender {
 	drawBlackKeyNames(ctx) {
 		ctx.fillStyle = "white"
 		const fontSize = this.renderDimensions.blackKeyWidth / 2.1
-		ctx.font = Math.ceil(fontSize) + "px Arial black"
+		ctx.font = Math.ceil(fontSize) + "px " + FONT
 		for (
 			let i = Math.max(0, this.renderDimensions.minNoteNumber);
 			i <= this.renderDimensions.maxNoteNumber;
@@ -258,7 +258,7 @@ export class PianoRender {
 			}
 			const dims = this.renderDimensions.getKeyDimensions(noteNumber)
 			const fontSize = Math.min(18, dims.w * 0.8)
-			ctx.font = "bold " + fontSize + "px sans-serif"
+			ctx.font = "bold " + fontSize + "px " + FONT
 			ctx.fillStyle = isBlack(noteNumber) ? "#ffcc80" : "#bf360c"
 			ctx.fillText(
 				key.toUpperCase(),

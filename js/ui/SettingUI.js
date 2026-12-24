@@ -1,4 +1,6 @@
 import { resetSettingsToDefault, runSettingAction } from "../settings/Settings.js"
+import { makeCollapsible } from "./Collapsible.js"
+import { confirmAction } from "./ConfirmDialog.js"
 import { DomHelper } from "../ui/DomHelper.js"
 /**
  * Class to create the DOM Elements used to manipulate the settings.
@@ -50,9 +52,10 @@ export class SettingUI {
 		let butEl = DomHelper.createTextButton(tabName + "Tab", tabName, ev => {
 			document
 				.querySelectorAll(".settingsTabButton")
-				.forEach(el => el.classList.remove("selected"))
-
-			butEl.classList.add("selected")
+				.forEach(el => {
+					el.classList.toggle("selected", el == butEl)
+					el.setAttribute("aria-pressed", el == butEl)
+				})
 
 			document
 				.querySelectorAll(".settingsTabContentContainer")
@@ -89,9 +92,13 @@ export class SettingUI {
 		let but = DomHelper.createTextButton(
 			"settingsResetButton",
 			"Reset to defaults",
-			() => {
-				resetSettingsToDefault()
-			}
+			() =>
+				confirmAction(
+					"Reset all settings?",
+					"All settings go back to their defaults. Your songs stay.",
+					"Reset",
+					resetSettingsToDefault
+				)
 		)
 		return but
 	}
@@ -100,31 +107,14 @@ export class SettingUI {
 			"settingsGroupContainer innerMenuContDiv"
 		)
 		if (categoryName != "default") {
-			cont.classList.add("collapsed")
-			let label = DomHelper.createElementWithClass(
+			const label = DomHelper.createElementWithClass(
 				"settingsGroupLabel clickableTitle",
-				"div",
+				"button",
 				{},
-				{ innerHTML: categoryName + ": " }
+				{ type: "button", textContent: categoryName }
 			)
 			cont.appendChild(label)
-
-			let collapsed = true
-			let glyph = DomHelper.getGlyphicon("plus")
-			glyph.classList.add("collapserGlyphSpan")
-			label.appendChild(glyph)
-
-			label.onclick = () => {
-				if (collapsed == true) {
-					collapsed = false
-					cont.classList.remove("collapsed")
-					DomHelper.replaceGlyph(label, "plus", "minus")
-				} else {
-					collapsed = true
-					cont.classList.add("collapsed")
-					DomHelper.replaceGlyph(label, "minus", "plus")
-				}
-			}
+			makeCollapsible(cont, label, true)
 		}
 
 		settingsList.forEach(setting =>
@@ -169,8 +159,7 @@ export class SettingUI {
 		let el = DomHelper.createCheckbox(
 			setting.label,
 			setting.onChange,
-			setting.value,
-			setting.isChecked
+			setting.value
 		)
 		el.classList.add("settingContainer")
 		return el

@@ -61,5 +61,6 @@ New files have to be added to `js/data/appFiles.json`, otherwise they are missin
 #### Libraries used:
 
 - pickr - Color Picker - https://github.com/Simonwep/pickr
-- Bootstrap (only the glyphicons)
+- Bootstrap (only the base styles)
+- Lucide for the icons - https://lucide.dev
 - VexFlow for sheet music rendering - https://github.com/0xfe/vexflow

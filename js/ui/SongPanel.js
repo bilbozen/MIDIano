@@ -20,11 +20,16 @@ export const createSongPanel = ui => {
 		getPlayer().setTranspose(getPlayer().song.transpose + step)
 		update()
 	}
+	const createStep = (text, label, step) => {
+		const button = createButton(text, () => changeTranspose(step))
+		button.setAttribute("aria-label", label)
+		return button
+	}
 	transpose.append(
 		createText("span", "Transpose (semitones)"),
-		createButton("−", () => changeTranspose(-1)),
+		createStep("−", "Transpose down", -1),
 		value,
-		createButton("+", () => changeTranspose(1))
+		createStep("+", "Transpose up", 1)
 	)
 	update()
 

@@ -143,3 +143,7 @@ export {
 	loadJson,
 	iOS
 }
+
+//Used for all texts that are drawn on a canvas, the same as in css/Interface.css
+export const FONT =
+	'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'

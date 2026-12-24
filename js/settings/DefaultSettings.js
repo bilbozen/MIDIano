@@ -117,7 +117,7 @@ const defaultSettings = {
 				onChange: value => setSetting("inputNoteColor", value)
 			}
 		],
-		"On Screen Piano": [
+		"On-screen piano": [
 			{
 				type: "checkbox",
 				id: "clickablePiano",
@@ -152,14 +152,14 @@ const defaultSettings = {
 			{
 				type: "checkbox",
 				id: "drawPianoKeyHitEffect",
-				label: "Piano Hit key effect",
+				label: "Piano key hit effect",
 				value: true,
 				onChange: ev => setSetting("drawPianoKeyHitEffect", ev.target.checked)
 			},
 			{
 				type: "slider",
 				id: "pianoPosition",
-				label: "Piano Position",
+				label: "Piano position",
 				value: 20,
 				min: 0,
 				max: 100,
@@ -270,7 +270,7 @@ const defaultSettings = {
 				onChange: value => setSetting("playalongMaxKey", parseFloat(value))
 			}
 		],
-		"Scored Mode": [
+		"Scored mode": [
 			{
 				type: "checkbox",
 				id: "scoredMuteOwnTracks",
@@ -325,7 +325,7 @@ const defaultSettings = {
 				onChange: value => setSetting("midiLightChannel", parseFloat(value))
 			}
 		],
-		"Sheet Music": [
+		"Sheet music": [
 			{
 				type: "slider",
 				id: "sheetRows",
@@ -394,7 +394,7 @@ const defaultSettings = {
 				onChange: ev => setSetting("sheetAutoScroll", ev.target.checked)
 			}
 		],
-		"Note Labels": [
+		"Note labels": [
 			{
 				type: "list",
 				id: "noteLabels",
@@ -460,7 +460,7 @@ const defaultSettings = {
 			{
 				type: "action",
 				id: "offline",
-				label: "Offline cache"
+				label: "Offline use"
 			},
 			{
 				type: "action",
@@ -483,7 +483,7 @@ const defaultSettings = {
 				onChange: value => setSetting("noteToHeightConst", value)
 			}
 		],
-		"Note Colors": [
+		"Note colors": [
 			{
 				type: "list",
 				id: "noteColorMode",
@@ -493,11 +493,11 @@ const defaultSettings = {
 				onChange: value => setSetting("noteColorMode", value)
 			}
 		],
-		"Note Appearance": [
+		"Note appearance": [
 			{
 				type: "checkbox",
 				id: "showHitKeys",
-				label: "Active Notes effect",
+				label: "Active notes effect",
 				value: true,
 				onChange: ev => setSetting("showHitKeys", ev.target.checked)
 			},
@@ -578,7 +578,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "minNoteHeight",
-				label: "Minimum Note height (px)",
+				label: "Minimum note height (px)",
 				value: 10,
 				min: 1,
 				max: 50,
@@ -588,7 +588,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "noteEndedShrink",
-				label: "Played Notes shrink speed",
+				label: "Played notes shrink speed",
 				value: 1,
 				min: 0,
 				max: 5,
@@ -598,7 +598,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "playedNoteFalloffSpeed",
-				label: "Played Note Speed",
+				label: "Played note speed",
 				value: 1,
 				min: 0.1,
 				max: 10,
@@ -610,7 +610,7 @@ const defaultSettings = {
 			{
 				type: "checkbox",
 				id: "showSustainOnOffs",
-				label: "Draw Sustain On/Off Events",
+				label: "Draw sustain on/off events",
 				value: false,
 				onChange: function (ev) {
 					setSetting("showSustainOnOffs", ev.target.checked)
@@ -619,21 +619,21 @@ const defaultSettings = {
 			{
 				type: "checkbox",
 				id: "showSustainPeriods",
-				label: "Draw Sustain Periods",
+				label: "Draw sustain periods",
 				value: false,
 				onChange: ev => setSetting("showSustainPeriods", ev.target.checked)
 			},
 			{
 				type: "checkbox",
 				id: "showSustainedNotes",
-				label: "Draw Sustained Notes",
+				label: "Draw sustained notes",
 				value: false,
 				onChange: ev => setSetting("showSustainedNotes", ev.target.checked)
 			},
 			{
 				type: "slider",
 				id: "sustainedNotesOpacity",
-				label: "Sustained Notes Opacity (%)",
+				label: "Sustained notes opacity (%)",
 				value: 50,
 				min: 0,
 				max: 100,
@@ -652,7 +652,7 @@ const defaultSettings = {
 			{
 				type: "checkbox",
 				id: "showParticlesBottom",
-				label: "Enable bottom particles ",
+				label: "Enable bottom particles",
 				value: true,
 				onChange: ev => setSetting("showParticlesBottom", ev.target.checked)
 			},
@@ -676,7 +676,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "particleAmount",
-				label: "Particle Amount (per frame)",
+				label: "Particle amount (per frame)",
 				value: 3,
 				min: 0,
 				max: 15,
@@ -686,7 +686,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "particleSize",
-				label: "Particle Size",
+				label: "Particle size",
 				value: 6,
 				min: 0,
 				max: 10,
@@ -696,7 +696,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "particleLife",
-				label: "Particle Duration",
+				label: "Particle duration",
 				value: 20,
 				min: 1,
 				max: 150,
@@ -706,7 +706,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "particleSpeed",
-				label: "Particle Speed",
+				label: "Particle speed",
 				value: 4,
 				min: 1,
 				max: 15,
@@ -784,7 +784,7 @@ const defaultSettings = {
 			{
 				type: "checkbox",
 				id: "sustainEnabled",
-				label: "Enable Sustain",
+				label: "Enable sustain",
 				value: true,
 				onChange: function (ev) {
 					setSetting("sustainEnabled", ev.target.checked)
@@ -793,7 +793,7 @@ const defaultSettings = {
 			{
 				type: "checkbox",
 				id: "enableMetronome",
-				label: "Enable Metronome",
+				label: "Enable metronome",
 				value: false,
 				onChange: function (ev) {
 					setSetting("enableMetronome", ev.target.checked)
@@ -802,7 +802,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "metronomeVolume",
-				label: "Metronome Volume",
+				label: "Metronome volume",
 				value: 0.5,
 				min: 0,
 				max: 1,
@@ -862,11 +862,11 @@ const defaultSettings = {
 				onChange: value => setSetting("eq12000", parseFloat(value))
 			}
 		],
-		"ADSR Envelope": [
+		"ADSR envelope": [
 			{
 				type: "slider",
 				id: "adsrAttack",
-				label: "Attack (Seconds)",
+				label: "Attack (seconds)",
 				value: 0,
 				min: 0,
 				max: 2,
@@ -876,7 +876,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "adsrDecay",
-				label: "Decay (Seconds)",
+				label: "Decay (seconds)",
 				value: 0,
 				min: 0,
 				max: 0.5,
@@ -896,7 +896,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "adsrReleaseKey",
-				label: "Release - Key (Seconds)",
+				label: "Release - key (seconds)",
 				value: 0.2,
 				min: 0,
 				max: 2,
@@ -906,7 +906,7 @@ const defaultSettings = {
 			{
 				type: "slider",
 				id: "adsrReleasePedal",
-				label: "Release - Pedal (Seconds)",
+				label: "Release - pedal (seconds)",
 				value: 0.2,
 				min: 0,
 				max: 2,

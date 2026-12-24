@@ -1,3 +1,4 @@
+import { FONT } from "../Util.js"
 import { getSetting } from "../settings/Settings.js"
 
 /**
@@ -11,7 +12,7 @@ export class SustainRender {
 		this.sustainPeriodFillStyle = "rgba(0,0,0,0.4)"
 		this.sustainOnStrokeStyle = "rgba(55,155,55,0.6)"
 		this.sustainOffStrokeStyle = "rgba(155,55,55,0.6)"
-		this.sustainOnOffFont = "12px Arial black"
+		this.sustainOnOffFont = `12px ${FONT}`
 	}
 	render(time, sustainsBySecond, sustainPeriods) {
 		if (getSetting("showSustainOnOffs")) {

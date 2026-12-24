@@ -1,5 +1,5 @@
 import { getSetting } from "../settings/Settings.js"
-import { formatTime } from "../Util.js"
+import { formatTime, FONT } from "../Util.js"
 /**
  * Renders the progress bar of the song
  */
@@ -43,10 +43,10 @@ export class ProgressBarRender {
 		)
 		let ctx = this.ctx
 		let progressPercent = time / (end / 1000)
-		ctx.fillStyle = "rgba(80,80,80,0.8)"
-		ctx.fillRect(this.renderDimensions.windowWidth * progressPercent, 0, 2, 20)
-		ctx.fillStyle = "rgba(50,150,50,0.8)"
+		ctx.fillStyle = "#2f6f94"
 		ctx.fillRect(0, 0, this.renderDimensions.windowWidth * progressPercent, 20)
+		ctx.fillStyle = "#e4e7ea"
+		ctx.fillRect(this.renderDimensions.windowWidth * progressPercent, 0, 2, 20)
 
 		if (loop && loop.enabled) {
 			const { startX, endX } = this.getLoopPosition(end, loop)
@@ -65,7 +65,7 @@ export class ProgressBarRender {
 				if (Math.abs(xPos - this.mouseX) < 10) {
 					isShowingAMarker = true
 					let txtWd = ctx.measureText(marker.text).width
-					ctx.fillStyle = "black"
+					ctx.fillStyle = "white"
 					ctx.fillText(
 						marker.text,
 						Math.max(
@@ -78,7 +78,7 @@ export class ProgressBarRender {
 						15
 					)
 				} else {
-					ctx.strokeStyle = "black"
+					ctx.strokeStyle = "#a9b1ba"
 					ctx.lineWidth = 2
 					ctx.beginPath()
 					ctx.moveTo(xPos, 0)
@@ -91,15 +91,15 @@ export class ProgressBarRender {
 		}
 
 		if (!isShowingAMarker) {
-			ctx.fillStyle = "rgba(0,0,0,1)"
+			ctx.fillStyle = "white"
 			let showMilis = getSetting("showMiliseconds")
 			let text =
 				formatTime(Math.min(time, end / 1000), showMilis) +
 				" / " +
 				formatTime(end / 1000, showMilis)
-			ctx.font = "14px Arial black"
+			ctx.font = `600 12px ${FONT}`
 			let wd = ctx.measureText(text).width
-			ctx.fillText(text, this.renderDimensions.windowWidth / 2 - wd / 2, 15)
+			ctx.fillText(text, this.renderDimensions.windowWidth / 2 - wd / 2, 14)
 		}
 	}
 }

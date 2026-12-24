@@ -1,6 +1,6 @@
 import { CONST } from "../data/CONST.js"
 import { getSetting } from "../settings/Settings.js"
-import { formatTime } from "../Util.js"
+import { formatTime, FONT } from "../Util.js"
 
 /**
  * Class to render some general debug-info or when mouse is hovered over a note.
@@ -24,7 +24,7 @@ export class DebugRender {
 		if (getSetting("showFps")) {
 			let timePassed = this.thisTimestamp - this.lastTimestamp
 			this.frameTime += (timePassed - this.frameTime) / this.fpsFilterStrength
-			this.ctx.font = "20px Arial black"
+			this.ctx.font = `20px ${FONT}`
 			this.ctx.fillStyle = "rgba(255,255,255,0.8)"
 			this.ctx.fillText(
 				(1000 / this.frameTime).toFixed(0) + " FPS",
@@ -72,7 +72,7 @@ export class DebugRender {
 	drawNoteInfoBox(renderInfo, mouseX, mouseY, amountOfNotesDrawn) {
 		let c = this.ctx
 		c.fillStyle = "white"
-		c.font = "12px Arial black"
+		c.font = `12px ${FONT}`
 		c.textBaseline = "top"
 		c.strokeStyle = renderInfo.fillStyle
 		c.lineWidth = 4

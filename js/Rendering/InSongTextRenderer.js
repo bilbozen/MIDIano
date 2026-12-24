@@ -1,3 +1,4 @@
+import { FONT } from "../Util.js"
 import { getCurrentSong } from "../player/Player.js"
 import { getSetting } from "../settings/Settings.js"
 
@@ -15,7 +16,7 @@ export class InSongTextRenderer {
 		let c = this.ctx
 		c.fillStyle = "rgba(255,255,255,0.8)"
 		c.strokeStyle = "rgba(255,255,255,0.8)"
-		c.font = "40px Arial black"
+		c.font = `40px ${FONT}`
 		c.textBaseline = "top"
 		c.lineWidth = 1.5
 		let text = getCurrentSong().name

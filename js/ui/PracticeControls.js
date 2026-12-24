@@ -27,16 +27,16 @@ export class PracticeControls {
 			getPlayer().loopCurrentMeasure()
 		)
 		hereButton.title = "Move the loop to the current measure"
-		const optionsButton = DomHelper.createGlyphiconButton(
+		this.optionsButton = DomHelper.createIconButton(
 			"loopOptions",
-			"option-vertical",
+			"ellipsis-vertical",
 			() => ui.togglePanel("loop")
 		)
-		setLabel(optionsButton, "Loop options")
+		setLabel(this.optionsButton, "Loop options")
 
 		this.metronomeButton = this.createToggle(
 			"metronomeButton",
-			"time",
+			"metronome",
 			"Metronome",
 			() => runHotkey("metronome", ui)
 		)
@@ -60,13 +60,13 @@ export class PracticeControls {
 			this.endField.element,
 			hereButton
 		)
-		loopGroup.append(this.loopButton, this.range, optionsButton)
+		loopGroup.append(this.loopButton, this.range, this.optionsButton)
 		const metronomeGroup = DomHelper.createDivWithClass("metronomeControl")
 		metronomeGroup.append(this.metronomeButton, this.volumeSlider)
 		this.element.append(loopGroup, metronomeGroup)
 	}
-	createToggle(id, glyph, label, onClick) {
-		const button = DomHelper.createGlyphiconButton(id, glyph, onClick)
+	createToggle(id, icon, label, onClick) {
+		const button = DomHelper.createIconButton(id, icon, onClick)
 		button.appendChild(createText("span", label, "toggleLabel"))
 		return button
 	}

@@ -12,7 +12,7 @@ import { createButton, createText, Screen } from "./Screen.js"
  */
 export class OfflineScreen extends Screen {
 	constructor(onClose) {
-		super("Offline cache", { onClose })
+		super("Offline use", { onClose })
 	}
 	open() {
 		super.open()

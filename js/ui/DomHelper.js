@@ -1,4 +1,4 @@
-import { replaceAllString } from "../Util.js"
+import { createIcon } from "./Icons.js"
 
 //More than two device pixels per pixel cost a lot of performance for little visible gain.
 const getPixelRatio = () => Math.min(2, window.devicePixelRatio || 1)
@@ -26,16 +26,6 @@ export class DomHelper {
 		cnv.style.width = width + "px"
 		cnv.style.height = height + "px"
 		cnv.getContext("2d").setTransform(ratio, 0, 0, ratio, 0, 0)
-	}
-	static replaceGlyph(element, oldIcon, newIcon) {
-		Array.from(element.children).forEach(childNode => {
-			if (childNode.classList.contains("glyphicon-" + oldIcon)) {
-				childNode.className = childNode.className.replace(
-					"glyphicon-" + oldIcon,
-					"glyphicon-" + newIcon
-				)
-			}
-		})
 	}
 	static removeClass(className, element) {
 		if (element.classList.contains(className)) {
@@ -103,21 +93,16 @@ export class DomHelper {
 			step,
 			onChangeInternal
 		)
+		slider.setAttribute("aria-label", label)
 		cont.appendChild(labelDiv)
 		cont.appendChild(displayDiv)
 		cont.appendChild(slider)
 
 		return { slider: slider, container: cont }
 	}
-	static createGlyphiconButton(id, glyph, onClick) {
+	static createIconButton(id, icon, onClick) {
 		let bt = DomHelper.createButton(id, onClick)
-		bt.appendChild(this.getGlyphicon(glyph))
-		return bt
-	}
-	static createGlyphiconTextButton(id, glyph, text, onClick) {
-		let bt = DomHelper.createButton(id, onClick)
-		bt.appendChild(this.getGlyphicon(glyph))
-		bt.innerHTML += " " + text
+		bt.appendChild(createIcon(icon))
 		return bt
 	}
 	static createDiv(styles, attributes) {
@@ -156,13 +141,6 @@ export class DomHelper {
 		attributes.className = className
 		return DomHelper.createElement(tag, styles, attributes)
 	}
-	static getGlyphicon(name) {
-		return DomHelper.createElement(
-			"span",
-			{},
-			{ className: "glyphicon glyphicon-" + name }
-		)
-	}
 	static createSlider(id, val, min, max, step, onChange) {
 		let el = DomHelper.createElement(
 			"input",
@@ -186,35 +164,22 @@ export class DomHelper {
 		attributes.onchange = onChange
 		return DomHelper.createElement("input", styles, attributes)
 	}
-	static createCheckbox(text, onChange, value, isChecked) {
-		let id = replaceAllString(text, " ", "") + "checkbox"
-		let cont = DomHelper.createDivWithIdAndClass(id, "checkboxCont")
-		let checkbox = DomHelper.createElementWithClass("checkboxInput", "input")
-		checkbox.setAttribute("type", "checkbox")
+	static createCheckbox(text, onChange, value) {
+		const container = DomHelper.createElementWithClass("checkboxCont", "label")
+		const checkbox = DomHelper.createElementWithClass("checkboxInput", "input")
+		checkbox.type = "checkbox"
 		checkbox.checked = value
-		checkbox.setAttribute("name", id)
 		checkbox.onchange = onChange
-
-		let label = DomHelper.createElementWithClass(
-			"checkboxlabel",
-			"label",
-			{},
-			{ innerHTML: text, for: id }
+		container.append(
+			DomHelper.createElementWithClass(
+				"checkboxlabel",
+				"span",
+				{},
+				{ textContent: text }
+			),
+			checkbox
 		)
-
-		label.setAttribute("for", id)
-
-		cont.appendChild(checkbox)
-		cont.appendChild(label)
-		cont.addEventListener("click", ev => {
-			if (ev.target != checkbox) {
-				checkbox.click()
-				if (isChecked) {
-					checkbox.checked = isChecked()
-				}
-			}
-		})
-		return cont
+		return container
 	}
 	static addClassToElements(className, elements) {
 		elements.forEach(element => DomHelper.addClassToElement(className, element))
@@ -249,23 +214,15 @@ export class DomHelper {
 			  )
 	}
 	static createFileInput(text, callback) {
-		let customFile = DomHelper.createElement(
-			"label",
-			{},
-			{ className: "btn btn-default btn-file" }
-		)
-		customFile.appendChild(DomHelper.getGlyphicon("folder-open"))
-		customFile.innerHTML += " " + text
-		let inp = DomHelper.createElement(
+		const button = DomHelper.createElementWithClass("btn btn-file", "label")
+		const input = DomHelper.createElementWithClass(
+			"visuallyHidden",
 			"input",
-			{ display: "none" },
-			{ type: "file" }
+			{},
+			{ type: "file", onchange: callback }
 		)
-
-		customFile.appendChild(inp)
-		inp.onchange = callback
-
-		return customFile
+		button.append(createIcon("folder-open"), text, input)
+		return button
 	}
 	static getDivider() {
 		return DomHelper.createElement("div", {}, { className: "divider" })
@@ -277,11 +234,10 @@ export class DomHelper {
 			{
 				id: id,
 				type: "button",
-				className: "btn btn-default",
+				className: "btn",
 				onclick: onClick
 			}
 		)
-		bt.appendChild(DomHelper.getButtonSelectLine())
 		return bt
 	}
 	static createTextButton(id, text, onClick) {
@@ -291,16 +247,12 @@ export class DomHelper {
 			{
 				id: id,
 				type: "button",
-				className: "btn btn-default",
+				className: "btn",
 				onclick: onClick,
 				innerHTML: text
 			}
 		)
-		bt.appendChild(DomHelper.getButtonSelectLine())
 		return bt
-	}
-	static getButtonSelectLine() {
-		return DomHelper.createDivWithClass("btn-select-line")
 	}
 	static createElement(tag, styles, attributes) {
 		tag = tag || "div"
@@ -330,6 +282,7 @@ export class DomHelper {
 			"inputSelect",
 			"select"
 		)
+		selectTag.setAttribute("aria-label", title)
 		selectBox.appendChild(selectTag)
 		items.forEach((item, index) => {
 			let option = DomHelper.createElement(
@@ -351,53 +304,6 @@ export class DomHelper {
 		return selectBox
 	}
 
-	static createColorPickerGlyphiconText(glyph, text, startColor, onChange) {
-		let pickrEl = null
-		let pickrElCont = DomHelper.createDiv()
-		let glyphBut = DomHelper.createGlyphiconTextButton(
-			"colorPickerGlyph" + glyph + replaceAllString(text, " ", "_"),
-			glyph,
-			text,
-			() => {
-				pickrEl.show()
-			}
-		)
-
-		glyphBut.appendChild(pickrElCont)
-
-		pickrEl = Pickr.create({
-			el: pickrElCont,
-			theme: "nano",
-			useAsButton: true,
-			components: {
-				hue: true,
-				preview: true,
-				opacity: true,
-				interaction: {
-					input: true
-				}
-			}
-		})
-
-		let getGlyphEl = () =>
-			glyphBut.querySelector(
-				"#colorPickerGlyph" +
-					glyph +
-					replaceAllString(text, " ", "_") +
-					" .glyphicon"
-			)
-
-		pickrEl.on("init", () => {
-			pickrEl.setColor(startColor)
-			getGlyphEl().style.color = startColor
-		})
-		pickrEl.on("change", color => {
-			let colorString = color.toRGBA().toString()
-			getGlyphEl().style.color = colorString
-			onChange(colorString)
-		})
-		return glyphBut
-	}
 	/**
 	 *
 	 * @param {String} text

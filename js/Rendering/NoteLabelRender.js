@@ -1,3 +1,4 @@
+import { FONT } from "../Util.js"
 import { getSetting } from "../settings/Settings.js"
 import { findChords } from "../theory/Chords.js"
 import { getNoteName } from "../theory/Keys.js"
@@ -29,7 +30,7 @@ export class NoteLabelRender {
 		const key = song.getKeySignatures()[0].key
 		const pianoY = this.renderDimensions.getAbsolutePianoPosition()
 		const isReversed = getSetting("reverseNoteDirection")
-		this.ctx.font = `bold ${getSetting("noteLabelSize")}px sans-serif`
+		this.ctx.font = `bold ${getSetting("noteLabelSize")}px ${FONT}`
 		this.ctx.lineWidth = 3
 		this.ctx.strokeStyle = "rgba(0,0,0,0.75)"
 		this.ctx.fillStyle = "white"
@@ -55,7 +56,7 @@ export class NoteLabelRender {
 		const { ctx, renderDimensions } = this
 		const top = renderDimensions.getTopHeight()
 		const pianoY = renderDimensions.getAbsolutePianoPosition()
-		ctx.font = `bold ${getSetting("chordLabelSize")}px sans-serif`
+		ctx.font = `bold ${getSetting("chordLabelSize")}px ${FONT}`
 		ctx.lineWidth = 4
 		ctx.strokeStyle = "rgba(0,0,0,0.8)"
 		ctx.fillStyle = "#ffe082"

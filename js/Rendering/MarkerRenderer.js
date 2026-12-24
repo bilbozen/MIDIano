@@ -1,3 +1,4 @@
+import { FONT } from "../Util.js"
 import { getSetting } from "../settings/Settings.js"
 
 /**
@@ -17,7 +18,7 @@ export class MarkerRenderer {
 			let c = this.ctx
 			c.fillStyle = "rgba(255,255,255,0.8)"
 			c.strokeStyle = "rgba(255,255,255,0.8)"
-			c.font = "25px Arial black"
+			c.font = `25px ${FONT}`
 			c.textBaseline = "top"
 			c.lineWidth = 1.5
 			markers.forEach(marker => {

@@ -12,6 +12,7 @@ import {
 } from "../input/KeyBindings.js"
 import { getMidiHandler } from "../MidiInputHandler.js"
 import { getNoteName, spellNote } from "../theory/Keys.js"
+import { confirmAction } from "./ConfirmDialog.js"
 import { DomHelper } from "./DomHelper.js"
 import { createButton, createText, Screen } from "./Screen.js"
 
@@ -24,7 +25,7 @@ const KEY_NAMES = {
 }
 const IGNORED_KEYS = ["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "Tab", "Dead"]
 
-const showKey = key => (key === undefined ? "-" : KEY_NAMES[key] || key.toUpperCase())
+const showKey = key => (key === undefined ? "–" : KEY_NAMES[key] || (key.length == 1 ? key.toUpperCase() : key))
 const showNote = noteNumber =>
 	getNoteName(noteNumber + 21, "Sharps") + spellNote(noteNumber + 21, 2).octave
 
@@ -49,15 +50,22 @@ export class KeyBindingScreen extends Screen {
 			this.createHotkeyTable(),
 			createText("h2", "Notes on the computer keyboard"),
 			this.createNoteTable(),
-			createButton("Reset to defaults", resetBindings)
+			createButton("Reset to defaults", () =>
+				confirmAction(
+					"Reset all keys?",
+					"All keys you have chosen are replaced by the defaults.",
+					"Reset",
+					resetBindings
+				)
+			)
 		)
 	}
 	createHotkeyTable() {
 		const table = DomHelper.createDivWithClass("bindingTable")
 		table.append(
 			createText("b", "Function"),
-			createText("b", "Computer"),
-			createText("b", "Keyboard")
+			createText("b", "Computer key"),
+			createText("b", "MIDI key")
 		)
 		HOTKEYS.forEach(({ id, label }) => {
 			const midiNote = getMidiNoteOfHotkey(id)
@@ -65,7 +73,7 @@ export class KeyBindingScreen extends Screen {
 				createText("span", label),
 				this.createKeyField(showKey(getKeyOfHotkey(id)), key => setHotkey(id, key)),
 				this.createMidiField(
-					midiNote === undefined ? "-" : showNote(midiNote - 21),
+					midiNote === undefined ? "–" : showNote(midiNote - 21),
 					note => setMidiHotkey(id, note)
 				)
 			)
@@ -103,7 +111,9 @@ export class KeyBindingScreen extends Screen {
 		const button = createButton(text, async () => {
 			this.startListening(button)
 			this.keyListener = ev => {
-				if (ev.key == "Escape") onNote(null)
+				if (ev.key != "Escape") return
+				ev.stopPropagation()
+				onNote(null)
 			}
 			window.addEventListener("keydown", this.keyListener, true)
 			await getMidiHandler().requestAccess()

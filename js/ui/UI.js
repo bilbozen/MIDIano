@@ -27,6 +27,7 @@ import { DomHelper } from "./DomHelper.js"
 import { FingerDialog } from "./FingerDialog.js"
 import { KeyBindingScreen } from "./KeyBindingScreen.js"
 import { importFiles, LibraryScreen, openSong } from "./LibraryScreen.js"
+import { setIcon } from "./Icons.js"
 import { createLoopPanel } from "./LoopPanel.js"
 import { PracticeControls } from "./PracticeControls.js"
 import { createMainMenu } from "./MainMenu.js"
@@ -102,21 +103,21 @@ export class UI {
 		)
 		this.mainMenu = createMainMenu([
 			{
-				title: "Song Mode",
+				title: "Song mode",
 				text: "Play, practice or loop a song",
-				glyph: "music",
+				icon: "music",
 				onClick: () => this.library.open()
 			},
 			{
-				title: "Scored Mode",
+				title: "Scored mode",
 				text: "Play along and get a score",
-				glyph: "star",
+				icon: "trophy",
 				onClick: () => this.scoredLibrary.open()
 			},
 			{
-				title: "Free Mode",
+				title: "Free mode",
 				text: "Play and record yourself",
-				glyph: "record",
+				icon: "circle-dot",
 				onClick: () => {
 					this.leaveScreens()
 					this.render.renderDimensions.showPlayableKeys()
@@ -124,36 +125,37 @@ export class UI {
 				}
 			},
 			{
-				title: "Pitch Practice",
+				title: "Pitch practice",
 				text: "Train your ear",
-				glyph: "headphones",
+				icon: "ear",
 				onClick: () => {
 					this.leaveScreens()
 					this.pitchPractice.showStart()
 				}
-			},
+			}
+		], [
 			{
-				title: "MIDI Keyboard",
+				title: "MIDI keyboard",
 				text: "Connect and set up",
-				glyph: "link",
+				icon: "piano",
 				onClick: () => this.midiSetup.open()
 			},
 			{
 				title: "Hotkeys",
 				text: "Keys for all functions",
-				glyph: "th",
+				icon: "keyboard",
 				onClick: () => this.keyBindings.open()
 			},
 			{
-				title: "Offline Cache",
+				title: "Offline use",
 				text: "Use the app without internet",
-				glyph: "download-alt",
+				icon: "cloud-download",
 				onClick: () => this.offline.open()
 			},
 			{
 				title: "Export and import",
 				text: "Move songs and settings",
-				glyph: "transfer",
+				icon: "arrow-left-right",
 				onClick: () => this.backup.open()
 			}
 		])
@@ -203,8 +205,8 @@ export class UI {
 			{},
 			{ className: "toolbar" }
 		)
-		const add = (id, glyph, label, onClick, className) => {
-			const button = DomHelper.createGlyphiconButton(id, glyph, onClick)
+		const add = (id, icon, label, onClick, className) => {
+			const button = DomHelper.createIconButton(id, icon, onClick)
 			button.setAttribute("aria-label", label)
 			button.title = label
 			if (className) button.classList.add(className)
@@ -213,21 +215,21 @@ export class UI {
 		}
 		const hotkey = id => () => runHotkey(id, this)
 
-		add("menuButton", "home", "Main menu", () => this.showMainMenu())
+		add("menuButton", "house", "Main menu", () => this.showMainMenu())
 		this.title = createText("span", "", "songName songOnly")
 		this.navBar.appendChild(this.title)
-		add("restart", "step-backward", "Jump to beginning", hotkey("restart"), "songOnly")
+		add("restart", "skip-back", "Jump to beginning", hotkey("restart"), "songOnly")
 		this.playButton = add("play", "play", "Play", hotkey("togglePlay"), "songOnly")
 		this.navBar.appendChild(this.createSpeedControl())
 		this.practiceControls = new PracticeControls(this)
 		this.navBar.appendChild(this.practiceControls.element)
-		this.sheetButton = add("sheetButton", "list-alt", "Sheet music", hotkey("sheet"), "songOnly")
-		this.songButton = add("tracks", "align-justify", "Song and tracks", () => this.togglePanel("song"), "songOnly")
-		this.muteButton = add("mute", "volume-up", "Mute", hotkey("mute"), "wideOnly")
+		this.sheetButton = add("sheetButton", "list-music", "Sheet music", hotkey("sheet"), "songOnly")
+		this.songButton = add("tracks", "sliders-horizontal", "Song and tracks", () => this.togglePanel("song"), "songOnly")
+		this.muteButton = add("mute", "volume-2", "Mute", hotkey("mute"), "wideOnly")
 		if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
-			add("fullscreenButton", "fullscreen", "Full screen", toggleFullscreen, "wideOnly")
+			add("fullscreenButton", "maximize", "Full screen", toggleFullscreen, "wideOnly")
 		}
-		this.settingsButton = add("settingsButton", "cog", "Settings", () => this.togglePanel("settings"))
+		this.settingsButton = add("settingsButton", "settings", "Settings", () => this.togglePanel("settings"))
 		document.body.appendChild(this.navBar)
 	}
 	createSpeedControl() {
@@ -257,12 +259,12 @@ export class UI {
 	updateToolbar() {
 		const player = getPlayer()
 		document.body.dataset.mode = player.mode
-		setGlyph(this.playButton, player.paused ? "play" : "pause")
+		setIcon(this.playButton.firstChild, player.paused ? "play" : "pause")
 		this.playButton.setAttribute("aria-label", player.paused ? "Play" : "Pause")
 		this.speedField.value = Math.round(player.playbackSpeed * 100) + "%"
-		setGlyph(
-			this.muteButton,
-			player.muted || player.volume == 0 ? "volume-off" : "volume-up"
+		setIcon(
+			this.muteButton.firstChild,
+			player.muted || player.volume == 0 ? "volume-x" : "volume-2"
 		)
 		this.sheetButton.classList.toggle("selected", this.sheet.mode != SHEET_OFF)
 		this.practiceControls.update()
@@ -318,10 +320,27 @@ export class UI {
 		}
 		this.openPanel = id
 		this.panels[id].classList.remove("hidden")
+		this.updatePanelButtons()
 	}
+	/**
+	 * @returns {Boolean} whether a panel was open
+	 */
 	closePanel() {
-		if (this.openPanel) this.panels[this.openPanel].classList.add("hidden")
+		if (!this.openPanel) return false
+		this.panels[this.openPanel].classList.add("hidden")
 		this.openPanel = null
+		this.updatePanelButtons()
+		return true
+	}
+	updatePanelButtons() {
+		;[
+			[this.songButton, "song"],
+			[this.practiceControls.optionsButton, "loop"],
+			[this.settingsButton, "settings"]
+		].forEach(([button, id]) => {
+			button.classList.toggle("selected", this.openPanel == id)
+			button.setAttribute("aria-expanded", this.openPanel == id)
+		})
 	}
 	updateTracks() {
 		const panel = this.panels.song
@@ -394,10 +413,6 @@ export class UI {
 			Notification.create("Couldn't open the background image", 4000)
 		image.src = URL.createObjectURL(new Blob([file.data], { type: file.type }))
 	}
-}
-
-const setGlyph = (button, glyph) => {
-	button.querySelector(".glyphicon").className = "glyphicon glyphicon-" + glyph
 }
 
 const toggleFullscreen = () => {

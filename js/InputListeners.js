@@ -5,6 +5,8 @@ import {
 	normalizeKey
 } from "./input/KeyBindings.js"
 import { runHotkey } from "./input/Hotkeys.js"
+import { closeTopScreen } from "./ui/Screen.js"
+import { isDialogOpen } from "./ui/ConfirmDialog.js"
 import { getMidiHandler } from "./MidiInputHandler.js"
 import { getPlayer } from "./player/Player.js"
 import { getSetting } from "./settings/Settings.js"
@@ -182,6 +184,8 @@ export class InputListeners {
 		window.addEventListener("blur", () => this.releaseAllKeys())
 	}
 	onKeyDown(ev) {
+		if (isDialogOpen()) return
+		if (ev.key == "Escape" && (closeTopScreen() || this.ui.closePanel())) return
 		if (
 			ev.ctrlKey ||
 			ev.metaKey ||

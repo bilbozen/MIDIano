@@ -10,7 +10,7 @@ import { BackgroundRender } from "./BackgroundRender.js"
 import { MeasureLinesRender } from "./MeasureLinesRender.js"
 import { ProgressBarRender } from "./ProgressBarRender.js"
 import { getSetting, setSettingCallback } from "../settings/Settings.js"
-import { isBlack } from "../Util.js"
+import { isBlack, FONT } from "../Util.js"
 import { getTrackColor, isTrackDrawn } from "../player/Tracks.js"
 import { getPlayerState } from "../player/Player.js"
 import { InSongTextRenderer } from "./InSongTextRenderer.js"
@@ -316,7 +316,7 @@ export class Render {
 	}
 
 	drawBPM(playerState) {
-		this.ctx.font = "20px Arial black"
+		this.ctx.font = `20px ${FONT}`
 		this.ctx.fillStyle = "rgba(255,255,255,0.8)"
 		this.ctx.textBaseline = "top"
 		this.ctx.fillText(

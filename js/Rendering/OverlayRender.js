@@ -1,3 +1,4 @@
+import { FONT } from "../Util.js"
 /**
  * Class to display message-overlays on screen
  */
@@ -46,7 +47,7 @@ export class OverlayRender {
 
 			this.setAlphaForOverlay(overlay)
 
-			this.ctx.font = "32px 'Source Sans Pro', sans-serif"
+			this.ctx.font = `32px ${FONT}`
 			this.ctx.fillStyle = "white"
 
 			let wd = this.ctx.measureText(overlay.message).width

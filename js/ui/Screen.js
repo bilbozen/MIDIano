@@ -11,24 +11,31 @@ export class Screen {
 	 * @param {Object} options { canClose, onClose }
 	 */
 	constructor(title, { canClose = true, onClose } = {}) {
+		this.canClose = canClose
 		this.onClose = onClose
 		this.element = DomHelper.createDivWithClass("screen")
 		const header = DomHelper.createDivWithClass("screenHeader")
 		if (canClose) {
-			const back = DomHelper.createGlyphiconButton("", "arrow-left", () =>
+			const back = DomHelper.createIconButton("", "arrow-left", () =>
 				this.close()
 			)
 			back.setAttribute("aria-label", "Back")
 			header.appendChild(back)
 		}
-		header.appendChild(createText("h1", title))
+		this.heading = createText("h1", title)
+		//Gets the focus when the screen opens, so that the keyboard continues from there
+		this.heading.tabIndex = -1
+		header.appendChild(this.heading)
 		this.content = DomHelper.createDivWithClass("screenContent")
 		DomHelper.appendChildren(this.element, [header, this.content])
 	}
 	open() {
 		if (!openScreens.includes(this)) {
 			openScreens.push(this)
+			this.opener = document.activeElement
 			document.body.appendChild(this.element)
+			updateInert()
+			this.heading.focus({ preventScroll: true })
 		}
 		return this
 	}
@@ -44,6 +51,8 @@ export class Screen {
 		if (index == -1) return
 		openScreens.splice(index, 1)
 		this.element.remove()
+		updateInert()
+		if (this.opener && this.opener.isConnected) this.opener.focus()
 	}
 	clear() {
 		this.content.innerHTML = ""
@@ -55,6 +64,28 @@ export class Screen {
 }
 
 export const isAnyScreenOpen = () => openScreens.length > 0
+
+/**
+ * @returns {Boolean} whether there was a screen that could be closed
+ */
+export const closeTopScreen = () => {
+	const screen = openScreens[openScreens.length - 1]
+	if (!screen || !screen.canClose) return false
+	screen.close()
+	return true
+}
+
+/**
+ * Only the screen on top can be reached with the keyboard.
+ */
+const updateInert = () => {
+	document
+		.querySelectorAll(".toolbar, .sidePanel, .zoomGroup, .modeBar, #sheetContainer")
+		.forEach(element => (element.inert = openScreens.length > 0))
+	openScreens.forEach(
+		(screen, index) => (screen.element.inert = index < openScreens.length - 1)
+	)
+}
 
 /**
  * Text is set as textContent, because song names come from files of the user.

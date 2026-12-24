@@ -6,6 +6,7 @@ import {
 	getSongData,
 	updateSongSettings
 } from "../storage/SongLibrary.js"
+import { confirmAction } from "./ConfirmDialog.js"
 import { DomHelper } from "./DomHelper.js"
 import { getLoader } from "./Loader.js"
 import { Notification } from "./Notification.js"
@@ -76,6 +77,7 @@ export class LibraryScreen extends Screen {
 			{},
 			{ type: "search", placeholder: "Search songs", className: "searchField" }
 		)
+		searchField.setAttribute("aria-label", "Search songs")
 		searchField.oninput = () => {
 			this.search = searchField.value.toLowerCase()
 			this.renderList()
@@ -87,11 +89,8 @@ export class LibraryScreen extends Screen {
 			else this.refresh()
 		})
 		upload.querySelector("input").multiple = true
-		const favorites = createButton("Favorites", () => {
-			this.onlyFavorites = !this.onlyFavorites
-			favorites.classList.toggle("selected", this.onlyFavorites)
-			this.renderList()
-		})
+		this.searchField = searchField
+		this.favoritesButton = createButton("Favorites", () => this.toggleFavorites())
 		const tools = DomHelper.createDivWithClass("screenTools")
 		DomHelper.appendChildren(tools, [
 			upload,
@@ -100,7 +99,7 @@ export class LibraryScreen extends Screen {
 				this.sorting = value
 				this.renderList()
 			}),
-			favorites
+			this.favoritesButton
 		])
 		this.list = DomHelper.createDivWithClass("songList")
 		this.add(
@@ -129,22 +128,47 @@ export class LibraryScreen extends Screen {
 			)
 			.sort(SORTINGS[this.sorting])
 		if (!songs.length) {
-			this.list.appendChild(createText("p", "No songs found", "hint"))
+			this.list.appendChild(this.createEmptyState())
 		}
 		songs.forEach(song => this.list.appendChild(this.createEntry(song)))
 	}
+	createEmptyState() {
+		const empty = DomHelper.createDivWithClass("emptyState")
+		empty.append(
+			createText(
+				"p",
+				this.search
+					? `No song matches “${this.searchField.value}”`
+					: "You have no favorites yet. Mark a song with the star."
+			),
+			createButton("Show all songs", () => {
+				this.search = this.searchField.value = ""
+				if (this.onlyFavorites) this.toggleFavorites()
+				else this.renderList()
+			})
+		)
+		return empty
+	}
+	toggleFavorites() {
+		this.onlyFavorites = !this.onlyFavorites
+		this.favoritesButton.classList.toggle("selected", this.onlyFavorites)
+		this.favoritesButton.setAttribute("aria-pressed", this.onlyFavorites)
+		this.renderList()
+	}
 	createEntry(song) {
 		const entry = DomHelper.createDivWithClass("songEntry")
-		const favorite = DomHelper.createGlyphiconButton(
+		const favorite = DomHelper.createIconButton(
 			"",
-			song.favorite ? "star" : "star-empty",
+			"star",
 			async () => {
 				song.favorite = !song.favorite
 				await updateSongSettings(song.id, { favorite: song.favorite })
 				this.renderList()
 			}
 		)
-		favorite.setAttribute("aria-label", "Favorite")
+		favorite.setAttribute("aria-label", "Favorite: " + song.name)
+		favorite.setAttribute("aria-pressed", !!song.favorite)
+		favorite.classList.add("favorite")
 		const title = DomHelper.createElement(
 			"button",
 			{},
@@ -155,27 +179,26 @@ export class LibraryScreen extends Screen {
 			createText(
 				"small",
 				(song.isExample ? "Example song" : "Your song") +
-					" · Last played: " +
-					formatDate(song.lastPlayed)
+					" · " +
+					(song.lastPlayed
+						? "Last played " + formatDate(song.lastPlayed)
+						: "Not played yet")
 			)
 		)
 		entry.append(favorite, title)
 		if (!song.isExample) {
-			const remove = DomHelper.createGlyphiconButton("", "trash", async () => {
-				if (!remove.isConfirming) {
-					remove.isConfirming = true
-					remove.classList.add("danger")
-					Notification.create("Press again to delete " + song.name, 2500)
-					window.setTimeout(() => {
-						remove.isConfirming = false
-						remove.classList.remove("danger")
-					}, 2500)
-					return
-				}
-				await deleteSong(song.id)
-				this.refresh()
-			})
-			remove.setAttribute("aria-label", "Delete")
+			const remove = DomHelper.createIconButton("", "trash-2", () =>
+				confirmAction(
+					"Delete this song?",
+					`“${song.name}” and its settings are removed from your library.`,
+					"Delete",
+					async () => {
+						await deleteSong(song.id)
+						this.refresh()
+					}
+				)
+			)
+			remove.setAttribute("aria-label", "Delete " + song.name)
 			entry.appendChild(remove)
 		}
 		return entry

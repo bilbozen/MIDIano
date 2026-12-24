@@ -2,7 +2,6 @@
 :root {
 	--toolbarHeight: 52px;
 	--progressBarHeight: 24px;
-	--accentColor: #607d8b;
 	--safeBottom: env(safe-area-inset-bottom, 0px);
 }
 body {
@@ -15,16 +14,6 @@ body {
 	user-select: none;
 	-webkit-tap-highlight-color: transparent;
 }
-.hidden {
-	display: block !important;
-}
-button:focus-visible,
-select:focus-visible,
-input:focus-visible {
-	outline: 2px solid #90caf9 !important;
-	outline-offset: 1px;
-}
-
 /* TOOLBAR */
 .toolbar {
 	position: relative;
@@ -42,16 +31,29 @@ input:focus-visible {
 	flex: 0 0 auto;
 	min-width: 44px;
 	height: 44px;
-	font-size: 17px;
+	padding: 0 8px;
+}
+.toolbar .btn:not(.selected):not(#play) {
+	background-color: transparent;
+}
+@media (hover: hover) {
+	.toolbar .btn:not(.selected):not(#play):hover {
+		background-color: var(--hoverBgColor);
+	}
 }
 .toolbar #play {
+	color: var(--accentFontColor);
 	background-color: var(--accentColor);
-	color: white;
+}
+/* The triangle looks centered when it is moved towards its tip */
+.toolbar #play .icon[data-name="play"] {
+	transform: translateX(1px);
 }
 .songName {
 	flex: 1 1 0;
 	min-width: 0;
 	padding: 0 8px;
+	font-weight: 600;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -62,11 +64,15 @@ input:focus-visible {
 }
 .speedControl .btn {
 	min-width: 36px;
+	font-size: 18px;
+}
+.speedControl input,
+.measureField input {
+	padding: 0;
 }
 .speedControl input {
-	width: 52px;
-	height: 44px;
-	margin: 0;
+	width: 60px;
+	height: 36px;
 	text-align: center;
 	font-size: 16px;
 }
@@ -88,36 +94,36 @@ input:focus-visible {
 	gap: 4px;
 }
 .loopRange.inactive {
-	opacity: 0.55;
+	opacity: 0.6;
 }
 .toolbar .measureField .btn,
 .toolbar #loopOptions {
-	min-width: 26px;
-	padding-left: 4px;
-	padding-right: 4px;
+	min-width: 30px;
+	padding: 0 4px;
 }
 .toolbar #loopHere {
 	min-width: 0;
 	padding: 0 8px;
 	font-size: 14px;
 }
+.measureField .btn {
+	font-size: 18px;
+}
 .measureField input {
-	width: 40px;
-	height: 44px;
-	margin: 0;
+	width: 46px;
+	height: 36px;
 	text-align: center;
 	font-size: 16px;
 }
 .toggleLabel {
-	margin-left: 6px;
-	font-size: 14px;
+	font-size: 15px;
 }
-.metronomeControl input {
-	width: 70px;
+.toolbar .metronomeControl input {
+	width: 80px;
 	margin: 0;
 }
 /* The practice controls get their own row */
-@media (max-width: 1240px) and (min-height: 451px) {
+@media (max-width: 1320px) and (min-height: 451px) {
 	.toolbar {
 		flex-wrap: wrap;
 	}
@@ -207,8 +213,13 @@ body:not([data-mode="song"]) .songOnly {
 	overflow-y: auto;
 	touch-action: pan-y;
 	background-color: var(--bgColor);
-	box-shadow: -3px 3px 10px 1px rgba(0, 0, 0, 0.5);
-	transition: opacity 0.2s ease-out;
+	overscroll-behavior: contain;
+	border-left: 1px solid var(--borderColor);
+	box-shadow: var(--shadow);
+	transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+}
+.sidePanel.hidden {
+	transform: translateX(12px);
 }
 #settingsPanel {
 	overflow: hidden;
@@ -216,64 +227,16 @@ body:not([data-mode="song"]) .songOnly {
 .settingsTabContentContainer {
 	touch-action: pan-y;
 }
-.panelTitle {
-	margin: 0;
-	padding: 12px 16px 6px;
-	font-size: 16px;
-	overflow-wrap: anywhere;
-}
-.sidePanel .checkboxlabel,
-.sidePanel .sliderLabel,
-.sidePanel .inputSelectLabel,
-.sidePanel .settingLabel {
-	font-size: 14px;
-}
-.settingContainer {
-	min-height: 40px;
-}
-.settingContainer.stepper {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-}
-.stepper span {
-	flex: 1;
-}
-.stepper b {
-	min-width: 28px;
-	text-align: center;
-}
-.settingsTabContentContainer .actionSetting button {
-	margin: 0;
-	width: 100%;
-}
-.settingsGroupContainer.innerMenuContDiv.collapsed {
-	max-height: 2.6em;
-}
-input[type="range"] {
-	touch-action: pan-y;
-}
-
 /* BUTTONS AND FIELDS */
 .buttonList,
 .deviceList {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 12px;
 	padding: 8px 0;
 }
 .sidePanel .buttonList {
 	padding: 8px 16px;
-}
-.btn.primary {
-	background-color: var(--accentColor);
-	background-image: none;
-	color: white;
-}
-.btn.danger {
-	background-color: #b71c1c;
-	background-image: none;
-	color: white;
 }
 .selectField {
 	display: flex;
@@ -285,14 +248,13 @@ input[type="range"] {
 	font-weight: normal;
 }
 .inputSelect {
-	min-height: 32px;
-	font-size: 16px;
-	color: var(--inputFontColor);
-	background-color: var(--inputBgColor);
-	border: 0;
+	min-width: 0;
+	height: 40px;
+	padding: 0 10px;
+	font-size: 15px;
 }
 .hint {
-	color: #a5a5a5;
+	color: var(--fontWeakenedColor);
 	font-size: 14px;
 }
 
@@ -303,8 +265,9 @@ input[type="range"] {
 	inset: 0;
 	overflow-y: auto;
 	touch-action: pan-y;
-	background-color: #212121;
-	color: var(--fontWeightedColor);
+	overscroll-behavior: contain;
+	background-color: var(--appBgColor);
+	color: var(--fontColor);
 }
 .screenHeader,
 .screenContent {
@@ -325,9 +288,14 @@ input[type="range"] {
 	font-size: 24px;
 	overflow-wrap: anywhere;
 }
+.screenHeader h1:focus {
+	outline: none;
+}
 .screenHeader .btn {
 	min-width: 44px;
 	height: 44px;
+	padding: 0;
+	background-color: transparent;
 }
 .screenContent {
 	padding-bottom: calc(32px + var(--safeBottom));
@@ -340,34 +308,92 @@ input[type="range"] {
 	min-height: 44px;
 	padding: 8px 14px;
 }
-.mainMenu {
+@media (min-height: 600px) and (min-width: 700px) {
+	.menuScreen .screenHeader {
+		padding-top: 14vh;
+		padding-bottom: 20px;
+	}
+}
+.screenContent > .selectField {
+	max-width: 420px;
+	margin-bottom: 4px;
+}
+.screenContent > .selectField .inputSelect {
+	width: 180px;
+}
+.screenContent > .btn {
+	margin-top: 16px;
+}
+.menuScreen .screenHeader h1 {
+	font-size: 32px;
+}
+.modeTiles,
+.toolTiles {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-	gap: 10px;
+	grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+	gap: 12px;
+}
+.toolTiles {
+	margin-top: 32px;
 }
 .menuTile {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	padding: 16px;
+	padding: 20px;
 	text-align: left;
 	color: inherit;
-	background-color: #303030;
-	border: 1px solid #424242;
-	border-radius: 6px;
+	background-color: var(--bgColor);
+	border: 1px solid transparent;
+	border-radius: var(--radiusLarge);
+	transition: background-color 0.15s ease-out, transform 0.1s ease-out;
 }
-.menuTile:hover {
-	background-color: #3a3a3a;
+.menuTile:active {
+	transform: scale(0.98);
 }
-.menuTile .glyphicon {
-	font-size: 22px;
-	margin-bottom: 6px;
-	color: #90a4ae;
+@media (hover: hover) {
+	.menuTile:hover {
+		background-color: var(--raisedBgColor);
+	}
+}
+.menuTile b {
+	font-size: 16px;
+	font-weight: 600;
+}
+.menuTile .icon {
+	margin-bottom: 12px;
+	color: var(--accentColor);
+}
+.menuTile .icon svg {
+	width: 28px;
+	height: 28px;
+}
+.toolTiles .menuTile {
+	padding: 14px 16px;
+	background-color: transparent;
+	border-color: var(--borderColor);
+}
+.toolTiles .menuTile b {
+	font-size: 15px;
+}
+.toolTiles .menuTile .icon {
+	margin-bottom: 4px;
+	color: var(--fontWeakenedColor);
+}
+.toolTiles .menuTile .icon svg {
+	width: 20px;
+	height: 20px;
+}
+@media (hover: hover) {
+	.toolTiles .menuTile:hover {
+		background-color: var(--bgColor);
+	}
 }
 .menuTile small,
+.emptyState p,
 .songTitle small,
 .offlineGroup small {
-	color: #a5a5a5;
+	color: var(--fontWeakenedColor);
 }
 .screenTools {
 	display: flex;
@@ -381,30 +407,53 @@ input[type="range"] {
 	height: 44px;
 	padding: 0 12px;
 	font-size: 16px;
-	color: var(--inputFontColor);
-	background-color: #424242;
-	border: 0;
-	border-radius: 2px;
+}
+.songList {
+	margin-top: 8px;
 }
 .songEntry {
 	display: flex;
 	align-items: center;
-	gap: 6px;
-	border-bottom: 1px solid #383838;
+	gap: 4px;
+	padding: 4px;
+	border-radius: var(--radiusLarge);
 }
 .songEntry .btn {
+	min-width: 44px;
+	padding: 0;
+	color: var(--fontWeakenedColor);
 	background-color: transparent;
 }
-.songEntry .btn.danger {
-	background-color: #b71c1c;
+.songEntry .favorite[aria-pressed="true"] {
+	color: #ffc65c;
+}
+.favorite[aria-pressed="true"] svg {
+	fill: currentColor;
+}
+@media (hover: hover) {
+	.songEntry:hover {
+		background-color: var(--bgColor);
+	}
+	.songEntry .btn:hover {
+		color: var(--fontColor);
+		background-color: var(--hoverBgColor);
+	}
+}
+.emptyState {
+	padding: 48px 16px;
+	text-align: center;
+}
+.emptyState p {
+	margin: 0 auto 16px;
 }
 .songTitle {
 	flex: 1;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	padding: 10px 4px;
+	padding: 8px;
 	text-align: left;
+	border-radius: var(--radius);
 	color: inherit;
 	background: none;
 	border: 0;
@@ -432,10 +481,17 @@ input[type="range"] {
 	align-items: center;
 	gap: 12px;
 	padding: 10px 0;
-	border-bottom: 1px solid #383838;
+	border-bottom: 1px solid var(--borderColor);
 }
 .offlineGroup small {
 	display: block;
+}
+.status,
+.score,
+.resultTable,
+.modeStatus,
+.bindingTable {
+	font-variant-numeric: tabular-nums;
 }
 .bindingTable {
 	display: grid;
@@ -467,7 +523,7 @@ input[type="range"] {
 	align-items: center;
 	gap: 8px;
 	padding: 8px 12px;
-	background-color: rgba(48, 48, 48, 0.92);
+	background-color: var(--bgColor);
 }
 .modeStatus {
 	flex: 1 1 160px;
@@ -542,10 +598,13 @@ body[data-mode="scored"] #sheetContainer.visible {
 
 /* OVERLAYS */
 .zoomGroup {
+	position: absolute;
 	bottom: var(--safeBottom);
 	left: env(safe-area-inset-left, 0px);
 	z-index: 110;
-	opacity: 0.75;
+	display: flex;
+	background-color: var(--bgColor);
+	border-top-right-radius: var(--radius);
 }
 /* The piano reaches the bottom of low screens */
 @media (max-height: 450px) {
@@ -559,44 +618,81 @@ body[data-mode="scored"] #sheetContainer.visible {
 		top: calc(var(--toolbarHeight) + var(--progressBarHeight) + 50px);
 	}
 }
+.zoomGroup .btn {
+	height: 40px;
+	padding: 0 12px;
+	font-size: 14px;
+	color: var(--fontWeakenedColor);
+	background-color: transparent;
+}
+@media (hover: hover) {
+	.zoomGroup .btn:hover {
+		color: var(--fontColor);
+		background-color: var(--hoverBgColor);
+	}
+}
 .onlySheet .zoomGroup {
 	display: none;
 }
 .notification {
+	position: absolute;
 	z-index: 1000;
+	top: calc(var(--toolbarHeight) + var(--progressBarHeight) + 16px);
 	left: 50%;
-	width: auto;
-	max-width: 90%;
-	min-width: 240px;
-	padding: 20px;
+	width: max-content;
+	max-width: min(90%, 480px);
+	box-sizing: border-box;
+	padding: 12px 20px;
 	text-align: center;
+	background-color: var(--raisedBgColor);
+	border-radius: var(--radiusLarge);
+	box-shadow: var(--shadow);
 	transform: translateX(-50%);
-	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+	animation: appear 0.15s ease-out;
 }
-#loadingDiv {
-	z-index: 900;
-	background-color: rgba(0, 0, 0, 0.6);
+@keyframes appear {
+	from {
+		opacity: 0;
+		transform: translateX(-50%) translateY(-8px);
+	}
 }
 .dialog {
 	position: fixed;
-	z-index: 600;
-	left: 50%;
-	top: 50%;
-	width: 280px;
-	max-width: 90%;
+	inset: 0;
+	width: 400px;
+	max-width: calc(100% - 32px);
+	height: fit-content;
 	max-height: 80%;
+	margin: auto;
 	box-sizing: border-box;
-	padding: 16px;
+	padding: 24px;
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	touch-action: pan-y;
-	transform: translate(-50%, -50%);
+	color: var(--fontColor);
 	background-color: var(--bgColor);
-	border-radius: 6px;
-	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+	border: 0;
+	border-radius: var(--radiusLarge);
+	box-shadow: var(--shadow);
+	animation: open 0.15s ease-out;
 }
-.dialog .primary {
-	display: block;
-	margin-top: 12px;
+.dialog::backdrop {
+	background-color: rgba(0, 0, 0, 0.6);
+}
+@keyframes open {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+.dialogButtons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 12px;
+	margin-top: 24px;
+}
+.dialogButtons .btn {
+	min-height: 40px;
 }
 .dialog h2 {
 	margin: 0 0 8px;
@@ -646,7 +742,8 @@ body[data-mode="scored"] #sheetContainer.visible {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	* {
+	*:not(.loader) {
+		animation: none !important;
 		transition: none !important;
 	}
 }
